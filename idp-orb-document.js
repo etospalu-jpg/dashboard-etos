@@ -27,7 +27,7 @@ function render(rootEl,opts){
    const dl=node('dl',null,'orb-values');
    for(const [key,title] of s.fields){dl.append(node('dt',title),node('dd',String(entry?.[key]??'').replace(/^\s*:\s*/,'').trim()||'—'))}main.append(dl);
    const pointNotes=mine.filter(n=>n.item_index===index);
-   side.append(node('h3','Masukan ORB'),node('p',pointNotes.length?pointNotes.length+' catatan':'Belum ada catatan.','orb-muted'));for(const n of pointNotes)side.append(noteCard(n));
+   side.append(node('h3','Masukan review IDP'),node('p',pointNotes.length?pointNotes.length+' catatan':'Belum ada catatan.','orb-muted'));for(const n of pointNotes)side.append(noteCard(n));
    if(opts.canReview){
     const form=node('form',null,'orb-review-form'),decision=node('select'),ta=node('textarea'),submit=node('button','Simpan masukan');
     const optsList=[['comment','Masukan'],['accepted','Poin disetujui'],['revise','Perlu revisi'],['discuss','Perlu pendalaman']];

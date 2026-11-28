@@ -33,7 +33,7 @@ async function save(submit,auto=false){
  if(period('idp-period')!==loadedPeriod)throw Error('Buka periode yang dipilih sebelum menyimpan.');
  if(auto&&!dirty)return;
  if(submit&&!model.goals?.some(g=>String(g.goal||'').trim()&&String(g.indicator||'').trim()))throw Error('Isi minimal satu tujuan strategis beserta indikatornya.');
- if(submit&&!confirm('Kirim versi IDP ini untuk pemaparan dan review ORB?'))return;
+ if(submit&&!confirm('Kirim versi IDP ini untuk pemaparan dan review IDP semester?'))return;
  clearTimeout(autosaveTimer);busy=true;$('idp-save').disabled=$('idp-submit').disabled=true;
  const serial=editSerial,payload=clone(model);if(submit&&payload.legacyImport)payload.legacyImport.reviewRequired=false;
  try{
@@ -52,8 +52,8 @@ function drawOrbPresentation(){const version=orbVersions.find(v=>String(v.revisi
 }
 function showOrbAwardee(){const latest=orbVersions[0],review=orbReviews.find(r=>r.revision===latest?.revision);orbLocked=['in_review','approved'].includes(review?.status);applyOrbLock();
  $('orb-awardee-state').textContent=latest?'Versi '+latest.revision+' · '+O.label(review?.status):'IDP belum dikirim';
- $('orb-awardee-desc').textContent=!latest?'Kirim IDP yang siap dipaparkan saat ORB. Tidak ada kewajiban laporan mingguan.':review?.status==='in_review'?'Versi pemaparan sedang ditinjau. Isian dikunci hingga keputusan review.':review?.status==='revision_requested'?'Perbaiki poin sesuai masukan, kemudian kirim ulang.':review?.status==='approved'?'Versi ini telah disetujui sebagai hasil ORB.':'Buka mode pemaparan untuk melihat versi yang sudah dikirim.';
- $('orb-present-tab').disabled=!latest;$('idp-submit').textContent=review?.status==='revision_requested'?'Kirim ulang hasil revisi':'Kirim untuk ORB';
+ $('orb-awardee-desc').textContent=!latest?'Kirim IDP yang siap dipaparkan saat review IDP. Tidak ada kewajiban laporan mingguan.':review?.status==='in_review'?'Versi pemaparan sedang ditinjau. Isian dikunci hingga keputusan review.':review?.status==='revision_requested'?'Perbaiki poin sesuai masukan, kemudian kirim ulang.':review?.status==='approved'?'Versi ini telah disetujui sebagai hasil review IDP.':'Buka mode pemaparan untuk melihat versi yang sudah dikirim.';
+ $('orb-present-tab').disabled=!latest;$('idp-submit').textContent=review?.status==='revision_requested'?'Kirim ulang hasil revisi':'Kirim untuk review IDP';
  const root=$('orb-awardee-feedback');root.replaceChildren();const notes=orbNotes.filter(n=>n.review_id===review?.id);
  if(notes.length){const head=node('h3','Masukan Tim Pusat / Palu');root.append(head);for(const n of notes){const item=node('div');item.className='orb-history-item';item.append(node('strong',O.pointTitle(n.section_key,n.item_index)),O.noteCard(n));const i=S.sections.findIndex(s=>s.key===n.section_key);if(i>=0&&review.status==='revision_requested'){const b=node('button','Buka bagian revisi →');b.className='secondary';b.type='button';b.addEventListener('click',()=>{setOrbMode('editor');section=i;draw();$('orb-editor').scrollIntoView({behavior:'smooth',block:'start'})});item.append(b)}root.append(item)}}
  const prev=$('orb-version').value;$('orb-version').replaceChildren();for(const v of orbVersions){const o=node('option','Versi '+v.revision+' · '+O.format(v.captured_at));o.value=String(v.revision);$('orb-version').append(o)}if(orbVersions.some(v=>String(v.revision)===prev))$('orb-version').value=prev;if(orbMode!=='present'&&latest)$('orb-version').value=String(latest.revision);
