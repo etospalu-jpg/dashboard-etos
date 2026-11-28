@@ -15,7 +15,7 @@ function render(rootEl,opts){
  const layout=node('div',null,'orb-document'),nav=node('nav',null,'orb-doc-nav'),content=node('div',null,'orb-doc-content');
  nav.setAttribute('aria-label','Bagian IDP yang dipaparkan');
  const sectionNodes=new Map(),buttons=new Map();
- const choose=key=>{active=key;for(const [k,el] of sectionNodes)el.hidden=k!==key;for(const [k,b] of buttons)b.setAttribute('aria-current',String(k===key));rootEl.dataset.section=key;opts.onSection?.(key)};
+ const choose=key=>{if(key!==active)sectionNodes.get(active)?.querySelectorAll('form.orb-review-form').forEach(f=>f.ETOSFlush?.());active=key;for(const [k,el] of sectionNodes)el.hidden=k!==key;for(const [k,b] of buttons)b.setAttribute('aria-current',String(k===key));rootEl.dataset.section=key;opts.onSection?.(key)};
  for(const [i,s] of sections.entries()){
   const mine=notes.filter(n=>n.section_key===s.key);
   const b=node('button',null,'orb-nav-button');b.type='button';b.append(node('span',String(i+1).padStart(2,'0'),'orb-nav-number'),node('span',s.title,'orb-nav-label'));if(mine.length)b.append(node('small',String(mine.length),'orb-note-count'));b.addEventListener('click',()=>choose(s.key));buttons.set(s.key,b);nav.append(b);
@@ -26,13 +26,19 @@ function render(rootEl,opts){
    const item=node('article',null,'orb-point'),main=node('div',null,'orb-point-data'),side=node('aside',null,'orb-point-review');main.append(node('div',s.repeat?'POIN '+String(index+1).padStart(2,'0'):'RINGKASAN BAGIAN','orb-kicker'));
    const dl=node('dl',null,'orb-values');
    for(const [key,title] of s.fields){dl.append(node('dt',title),node('dd',String(entry?.[key]??'').replace(/^\s*:\s*/,'').trim()||'—'))}main.append(dl);
-   const pointNotes=mine.filter(n=>n.item_index===index);
-   side.append(node('h3','Masukan review IDP'),node('p',pointNotes.length?pointNotes.length+' catatan':'Belum ada catatan.','orb-muted'));for(const n of pointNotes)side.append(noteCard(n));
+   const pointNotes=mine.filter(n=>n.item_index===index),noteList=node('div',null,'orb-point-notes');const noteCount=node('p',pointNotes.length?pointNotes.length+' catatan':'Belum ada catatan.','orb-muted');side.append(node('h3','Masukan review IDP'),noteCount,noteList);for(const n of pointNotes)noteList.append(noteCard(n));
    if(opts.canReview){
-    const form=node('form',null,'orb-review-form'),decision=node('select'),ta=node('textarea'),submit=node('button','Simpan masukan');
+    const form=node('form',null,'orb-review-form'),decision=node('select'),ta=node('textarea'),submit=node('button','Simpan sekarang','secondary'),status=node('small','Tersimpan otomatis saat berpindah kolom','orb-autosave-status');
     const optsList=[['comment','Masukan'],['accepted','Poin disetujui'],['revise','Perlu revisi'],['discuss','Perlu pendalaman']];
-    for(const [v,l] of optsList){const o=node('option',l);o.value=v;decision.append(o)}decision.setAttribute('aria-label','Keputusan poin');ta.rows=3;ta.maxLength=4000;ta.required=true;ta.placeholder='Masukan spesifik untuk poin ini…';ta.setAttribute('aria-label','Catatan reviewer');submit.type='submit';form.append(decision,ta,submit);
-    form.addEventListener('submit',async e=>{e.preventDefault();submit.disabled=true;try{await opts.onNote({section:s.key,index,decision:decision.value,note:ta.value.trim()},s.key)}catch(error){opts.onError?.(error)}finally{submit.disabled=false}});side.append(form);
+    for(const [v,l] of optsList){const o=node('option',l);o.value=v;decision.append(o)}decision.setAttribute('aria-label','Keputusan poin');ta.rows=3;ta.maxLength=4000;ta.placeholder='Tulis masukan untuk poin ini…';ta.setAttribute('aria-label','Catatan reviewer');submit.type='submit';status.setAttribute('role','status');form.append(decision,ta,status,submit);
+    let timer=null,saving=false,again=false;const key=s.key+':'+index;const initial=opts.getDraft?.(key);if(initial){ta.value=initial.note;decision.value=initial.decision;}
+    let saved=initial?.saved||'';const signature=()=>JSON.stringify([decision.value,ta.value.trim()]);
+    function changed(){return (ta.value.trim()!==''||decision.value!=='comment')&&signature()!==saved}
+    function message(t,state){status.textContent=t;status.dataset.state=state}
+    function remember(){opts.setDraft?.(key,{note:ta.value,decision:decision.value,saved,dirty:changed()})}
+    async function flush(){clearTimeout(timer);if(saving){again=true;return}if(!changed())return;const sig=signature(),v={section:s.key,index,decision:decision.value,note:ta.value.trim()||optsList.find(x=>x[0]===decision.value)?.[1]||'Masukan'};saving=true;again=false;remember();message('Menyimpan…','saving');try{const n=await opts.onNote(v,s.key);if(!n?.id)throw Error('Konfirmasi simpan belum diterima.');saved=sig;remember();if(!pointNotes.some(x=>x.id===n.id)){pointNotes.push(n);noteList.append(noteCard(n));noteCount.textContent=pointNotes.length+' catatan'}message('Tersimpan','saved')}catch(error){message('Belum tersimpan · klik Simpan sekarang untuk coba lagi','error');opts.onError?.(error)}finally{saving=false;if(again&&changed())flush()}}
+    function schedule(){remember();clearTimeout(timer);if(changed()){message('Perubahan belum disimpan','pending');timer=setTimeout(flush,1600)}else message('Tidak ada perubahan baru','saved')}
+    ta.addEventListener('input',schedule);decision.addEventListener('change',()=>{schedule();flush()});form.addEventListener('focusout',e=>{if(!form.contains(e.relatedTarget))flush()});form.addEventListener('submit',e=>{e.preventDefault();flush()});form.ETOSFlush=flush;form.ETOSDirty=changed;side.append(form);
    }
    item.append(main,side);block.append(item);
   }
