@@ -34,7 +34,7 @@ module.exports=async function handler(req,res){
     if(req.method!=='POST')return out(res,405,{success:false,error:'Method not allowed'});
     const fn=String(req.body?.function||'getIDPOverview'),p=req.body?.params||{},force=!!p.forceRefresh;
     if(fn.startsWith('monitor'))return monitor(req,res,fn,p);
-    if(fn==='uploadIDPWorkbook')return out(res,200,{success:true,data:await replaceWorkbook(req,p)});
+    if(fn==='uploadIDPWorkbook')return out(res,410,{success:false,error:'Workbook IDP lama hanya arsip. Gunakan My IDP dan Monitoring Awardee.'});
     if(!session.verify(req))return out(res,401,{success:false,error:'PIN fasilitator diperlukan untuk membuka IDP.'});
     session.credential(req);
     const accessRole='superadmin';

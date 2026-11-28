@@ -20,3 +20,15 @@ console.log('IDP and monthly READMAP contract checks: PASS');
 const X=require('../idp-export-xlsx.js');const zip=X.build({goals:[{goal:'=1+1',indicator:'A & B',deadline:'2027'}]},S.sections,'Contoh','2026-07-01');assert.equal(zip[0],80);assert.equal(zip[1],75);const rows=X.makeRows({goals:[{goal:'Target'}]},S.sections,'Contoh','2026-07-01');assert(rows.some(r=>r.cells.includes('Target')));console.log('IDP XLSX export contract: PASS');
 
 for(const p of ['idp-monitor.js','ops/idp-monitor-handler.js','api/idp-live.js','api/awardee360.js','app-awardee360-enhance.js'])new vm.Script(fs.readFileSync(p,'utf8'),{filename:p});assert(fs.readFileSync('idp.html','utf8').includes('idp-hero'));assert(fs.readFileSync('shell.html','utf8').includes('awardee-monitor-link'));assert(fs.readFileSync('api/awardee360.js','utf8').includes('readmap_monthly_items'));console.log('IDP monitoring release contracts: PASS');
+
+for(const p of ['idp-orb-document.js','ops/idp-monitor-handler.js','idp-monitor.js','idp-workspace.js'])new vm.Script(fs.readFileSync(p,'utf8'),{filename:p});
+const orbSql=fs.readFileSync('supabase/migrations/20261128_idp_orb_review.sql','utf8');
+for(const t of ['idp_orb_sessions','idp_orb_reviews','idp_orb_notes'])assert(orbSql.includes('alter table public.'+t+' enable row level security'));
+assert(orbSql.includes('foreign key(plan_id,revision) references public.idp_versions(plan_id,revision)'));
+assert(orbSql.includes("sess.generation is distinct from p_generation"));
+assert(orbSql.includes("state in ('in_review','approved')"));
+assert(fs.readFileSync('idp-monitor.html','utf8').includes('orb-final'));
+assert(fs.readFileSync('idp.html','utf8').includes('orb-presentation'));
+assert(!fs.readFileSync('shell.html','utf8').includes('Coaching & IDP'));
+assert(!fs.readFileSync('app-restore-idp.js','utf8').includes('function activate(){ensurePanel();wrapCoaching()}'));
+console.log('ORB review contracts: PASS');
