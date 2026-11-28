@@ -32,3 +32,5 @@ assert(fs.readFileSync('idp.html','utf8').includes('orb-presentation'));
 assert(!fs.readFileSync('shell.html','utf8').includes('Coaching & IDP'));
 assert(!fs.readFileSync('app-restore-idp.js','utf8').includes('function activate(){ensurePanel();wrapCoaching()}'));
 console.log('ORB review contracts: PASS');
+
+assert(fs.readFileSync('idp-workspace.js','utf8').includes('loadHistory(),loadOrb(true)])}finally{busy=false;applyOrbLock()}'));assert(!fs.readFileSync('app-v369-backoffice.js','utf8').includes('>Upload & Ganti Workbook</button>'));console.log('ORB navigation and workspace lock regression: PASS');
