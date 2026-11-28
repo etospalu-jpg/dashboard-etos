@@ -16,3 +16,5 @@ const monthly=fs.readFileSync('supabase/migrations/20261128_readmap_monthly.sql'
 assert(monthly.includes('unique(awardee_id,month_start,book_id)'));
 assert(monthly.includes('Asia/Makassar'));
 console.log('IDP and monthly READMAP contract checks: PASS');
+
+const X=require('../idp-export-xlsx.js');const zip=X.build({goals:[{goal:'=1+1',indicator:'A & B',deadline:'2027'}]},S.sections,'Contoh','2026-07-01');assert.equal(zip[0],80);assert.equal(zip[1],75);const rows=X.makeRows({goals:[{goal:'Target'}]},S.sections,'Contoh','2026-07-01');assert(rows.some(r=>r.cells.includes('Target')));console.log('IDP XLSX export contract: PASS');
