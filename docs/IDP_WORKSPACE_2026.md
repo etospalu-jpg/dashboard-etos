@@ -1,0 +1,2 @@
+# IDP digital staging
+Awardee uses existing READMAP account; staff uses /idp.html?mode=staff with explicit per-Awardee grants. No staff account has been provisioned. Only submitted versions are visible to staff. The existing XLSX archive remains unchanged. Legacy migration requires validated mapping (nine active 2023, seven new 2026, seven alumni archived). Review authorization, concurrent writes, draft submission, mobile layout, and import before production.
