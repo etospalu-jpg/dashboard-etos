@@ -5,7 +5,7 @@ const PUBLISHABLE_KEY='sb_publishable_cFm2Jvj2jvFyKcxbGniVWw_PL2SL7HC';
 const EDGE_PROXY=PROJECT_URL+'/functions/v1/server-data-proxy';
 const COOKIE='etos_session';
 const AUTH_COOKIE='etos_auth_token';
-const MAX_AGE=6*60*60;
+const MAX_AGE=24*60*60; const ABSOLUTE_AGE=7*24*60*60;
 const requestContext=new AsyncLocalStorage();
 const nativeFetch=globalThis.fetch.bind(globalThis);
 function normalize(raw){let s=String(raw||'').trim().replace(/^\uFEFF/,'');const m=s.match(/^SUPABASE_(?:SECRET_KEY|SERVICE_ROLE_KEY)\s*=\s*(.+)$/i);if(m)s=m[1].trim();if((s[0]==='"'&&s.at(-1)==='"')||(s[0]==="'"&&s.at(-1)==="'"))s=s.slice(1,-1).trim();return s.replace(/\r?\n/g,'').trim()}
@@ -15,13 +15,13 @@ function b64(v){return Buffer.from(v).toString('base64url')}
 function unb64(v){return Buffer.from(v,'base64url').toString('utf8')}
 function signingKey(){const s=secret();return crypto.createHash('sha256').update('ETOS-PIN-SESSION|'+s+'|8d4e988c539f7276845499fb84f85e3878249d26270b5e49cb9237e929be3edf').digest()}
 function sign(v){return crypto.createHmac('sha256',signingKey()).update(v).digest('base64url')}
-function createToken(){const now=Math.floor(Date.now()/1000);const p=b64(JSON.stringify({iat:now,exp:now+MAX_AGE,role:'superadmin',scope:'etos-operational',n:crypto.randomBytes(12).toString('hex')}));return p+'.'+sign(p)}
+function createToken(previous){const now=Math.floor(Date.now()/1000);const issued=previous?.issued||previous?.iat||now;const p=b64(JSON.stringify({iat:now,issued,exp:Math.min(now+MAX_AGE,issued+ABSOLUTE_AGE),role:'superadmin',scope:'etos-operational',n:crypto.randomBytes(12).toString('hex')}));return p+'.'+sign(p)}
 function cookies(req){const out={};String(req.headers?.cookie||'').split(';').forEach(x=>{const i=x.indexOf('=');if(i>0){try{out[x.slice(0,i).trim()]=decodeURIComponent(x.slice(i+1).trim())}catch{}}});return out}
 function verify(req){try{const token=cookies(req)[COOKIE];if(!token)return null;const[p,s]=token.split('.');if(!p||!s)return null;const expected=sign(p);if(s.length!==expected.length||!crypto.timingSafeEqual(Buffer.from(s),Buffer.from(expected)))return null;const data=JSON.parse(unb64(p));if(!data.exp||data.exp<Math.floor(Date.now()/1000)||data.scope!=='etos-operational')return null;return data}catch{return null}}
 function requestHost(req){return String(req.headers?.['x-forwarded-host']||req.headers?.host||'').split(',')[0].trim().toLowerCase()}
 function originAllowed(req){const site=String(req.headers?.['sec-fetch-site']||'').toLowerCase();if(site==='cross-site')return false;const origin=String(req.headers?.origin||'').trim();if(!origin)return true;try{const u=new URL(origin),host=requestHost(req);if(!host||u.host.toLowerCase()!==host)return false;if(u.protocol==='https:')return true;return u.protocol==='http:'&&['localhost','127.0.0.1','::1'].includes(u.hostname)}catch{return false}}
 function appendCookie(res,value){const current=res.getHeader?.('Set-Cookie');if(!current)res.setHeader('Set-Cookie',value);else res.setHeader('Set-Cookie',Array.isArray(current)?[...current,value]:[current,value])}
-function setCookie(res){const token=createToken();appendCookie(res,`${COOKIE}=${encodeURIComponent(token)}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=${MAX_AGE}`);return token}
+function setCookie(res,previous){const token=createToken(previous);appendCookie(res,`${COOKIE}=${encodeURIComponent(token)}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=${MAX_AGE}`);return token}
 function clearCookie(res){appendCookie(res,`${COOKIE}=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0`)}
 function setAuthCookie(res,token,maxAge=3600){const age=Math.max(60,Math.min(3600,Number(maxAge)||3600));appendCookie(res,`${AUTH_COOKIE}=${encodeURIComponent(String(token||''))}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=${age}`)}
 function clearAuthCookie(res){appendCookie(res,`${AUTH_COOKIE}=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0`)}

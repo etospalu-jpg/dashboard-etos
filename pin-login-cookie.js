@@ -7,7 +7,7 @@ function ip(req){return String(req.headers['x-forwarded-for']||req.headers['x-re
 function validPin(v){const h=crypto.createHash('sha256').update(String(v||'')).digest('hex');const a=Buffer.from(h,'hex'),b=Buffer.from(PIN_HASH,'hex');return a.length===b.length&&crypto.timingSafeEqual(a,b)}
 module.exports=async function handler(req,res){try{
  if(!session.originAllowed(req))return out(res,403,{success:false,error:'Origin request tidak diizinkan.'});
- if(req.method==='GET'){const s=session.verify(req);return out(res,200,{success:true,data:{session:s?{role:s.role,scope:s.scope,expires_at:s.exp}:null}})}
+ if(req.method==='GET'){let s=session.verify(req);if(s&&String(req.query?.refresh||'')==='1'&&s.exp-Math.floor(Date.now()/1000)<12*3600){const token=session.setCookie(res,s);s=session.verify({headers:{cookie:'etos_session='+encodeURIComponent(token)}})}return out(res,200,{success:true,data:{session:s?{role:s.role,scope:s.scope,expires_at:s.exp}:null}})}
  if(req.method==='DELETE'){session.clearCookie(res);return out(res,200,{success:true,data:{session:null}})}
  if(req.method!=='POST')return out(res,405,{success:false,error:'Method not allowed'});
  const k=ip(req),now=Date.now();let r=attempts.get(k);if(!r||now-r.started>=WINDOW){r={started:now,count:0};attempts.set(k,r)}
