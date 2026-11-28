@@ -3,10 +3,6 @@
   "cleanUrls": false,
   "rewrites": [
     {
-      "source": "/ski-weekly-check",
-      "destination": "/api/system?skiWeekly=1"
-    },
-    {
       "source": "/tulisan/:ref",
       "destination": "/api/public-attendance?ref=:ref"
     },
@@ -193,12 +189,34 @@
           "value": "noindex, nofollow"
         }
       ]
+    },
+    {
+      "source": "/idp-monitor.html",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "no-store, max-age=0, must-revalidate"
+        }
+      ]
+    },
+    {
+      "source": "/idp.html",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "no-store, max-age=0, must-revalidate"
+        }
+      ]
+    },
+    {
+      "source": "/gagasan.html",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "no-store, max-age=0, must-revalidate"
+        }
+      ]
     }
   ],
-  "crons": [
-    {
-      "path": "/ski-weekly-check",
-      "schedule": "0 0 * * 1"
-    }
-  ]
+  "crons": []
 }

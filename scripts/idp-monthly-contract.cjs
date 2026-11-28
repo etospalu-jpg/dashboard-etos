@@ -34,3 +34,5 @@ assert(!fs.readFileSync('app-restore-idp.js','utf8').includes('function activate
 console.log('ORB review contracts: PASS');
 
 assert(fs.readFileSync('idp-workspace.js','utf8').includes('loadHistory(),loadOrb(true)])}finally{busy=false;applyOrbLock()}'));assert(!fs.readFileSync('app-v369-backoffice.js','utf8').includes('>Upload & Ganti Workbook</button>'));console.log('ORB navigation and workspace lock regression: PASS');
+
+const centralSql=fs.readFileSync('supabase/migrations/20261128_idp_central_secure_login.sql','utf8');assert(centralSql.includes('extensions.crypt(p_pin,c)'));assert(centralSql.includes('expires_at>now()'));assert(centralSql.includes('grant execute on function public.idp_central_login(text)'));assert(fs.readFileSync('ops/idp-monitor-handler.js','utf8').includes('session.proxyFetch'));assert(fs.readFileSync('app-pin-policy.js','utf8').includes("secureViews.add('coaching')"));assert(fs.readFileSync('app-pin-policy.js','utf8').includes("monitor.addEventListener('click'"));assert(fs.readFileSync('gagasan-editorial-v3.css','utf8').includes('object-fit:contain!important'));console.log('Access recovery, ORB PIN and landscape cover contracts: PASS');

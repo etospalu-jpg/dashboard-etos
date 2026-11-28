@@ -3,8 +3,7 @@
 'use strict';
 if(window.ETOS_VIEW_HEALTH)return;
 const views={
- keislaman:{section:'view-keislaman',root:'etos-keislaman-root',loader:'loadKeislaman',module:'app-keislaman',label:'Pembinaan Keislaman'},
- ski:{section:'view-ski',root:'view-ski',loader:'loadSki',module:'app-ski',label:'SKI Saya'}
+ keislaman:{section:'view-keislaman',root:'etos-keislaman-root',loader:'loadKeislaman',module:'app-keislaman',label:'Pembinaan Keislaman'}
 };
 const pending=new Map(),timers=new Map();
 function active(view){
