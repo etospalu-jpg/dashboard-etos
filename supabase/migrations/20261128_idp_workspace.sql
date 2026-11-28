@@ -25,6 +25,7 @@ create table public.idp_versions (
  id uuid primary key default gen_random_uuid(),
  plan_id uuid not null references public.idp_plans(id) on delete restrict,
  awardee_id uuid not null references public.awardees(id) on delete restrict,
+ semester_start date not null,
  revision integer not null,
  payload jsonb not null,
  captured_at timestamptz not null default now(),
@@ -62,10 +63,10 @@ create policy idp_version_read on public.idp_versions for select to authenticate
  or awardee_id in(select awardee_id from public.idp_access_grants where user_id=(select auth.uid()))
 );
 create policy idp_note_read on public.idp_mentor_notes for select to authenticated using(
- exists(select 1 from public.idp_plans p where p.id=idp_mentor_notes.plan_id)
+ exists(select 1 from public.idp_plans p where p.id=idp_mentor_notes.plan_id) or exists(select 1 from public.idp_versions v where v.plan_id=idp_mentor_notes.plan_id)
 );
 create policy idp_note_insert on public.idp_mentor_notes for insert to authenticated with check(
- author_id=(select auth.uid()) and exists(select 1 from public.idp_plans p join public.idp_access_grants g on g.awardee_id=p.awardee_id where p.id=idp_mentor_notes.plan_id and p.status='submitted' and g.user_id=(select auth.uid()) and g.access_kind='facilitator')
+ author_id=(select auth.uid()) and exists(select 1 from public.idp_versions v join public.idp_access_grants g on g.awardee_id=v.awardee_id where v.plan_id=idp_mentor_notes.plan_id and g.user_id=(select auth.uid()) and g.access_kind='facilitator')
 );
 create function private.idp_plan_guard() returns trigger language plpgsql set search_path='' as $$
 begin
@@ -88,9 +89,12 @@ create function private.idp_capture_version() returns trigger language plpgsql s
 begin
  if new.status='submitted' then
   if (select auth.uid()) is not null and not exists(select 1 from public.readmap_memberships m where m.user_id=(select auth.uid()) and m.awardee_id=new.awardee_id) then raise exception 'Tidak berhak membuat versi';end if;
-  insert into public.idp_versions(plan_id,awardee_id,revision,payload) values(new.id,new.awardee_id,new.revision,new.payload);
+  insert into public.idp_versions(plan_id,awardee_id,semester_start,revision,payload) values(new.id,new.awardee_id,new.semester_start,new.revision,new.payload);
  end if;return new;
 end;$$;
 revoke all on function private.idp_capture_version() from public,anon,authenticated;
 create trigger idp_capture_version after insert or update on public.idp_plans for each row execute function private.idp_capture_version();
 comment on table public.idp_access_grants is 'Explicit per-account, per-Awardee read scope. Provision only after verified staff identity and approval.';
+
+create index idp_versions_monitor_idx on public.idp_versions(awardee_id,semester_start,revision desc);
+create index idp_mentor_notes_plan_idx on public.idp_mentor_notes(plan_id,created_at desc);
