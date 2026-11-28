@@ -16,10 +16,10 @@ for(const size of [192,512]){
 }
 const page=read('index.html');
 assert.match(page,/rel="manifest"/);
-assert.match(page,/app-pwa\.js\?v=39\.6/);
+assert.match(page,/app-pwa\.js\?v=39\.7/);
 assert.match(page,/app-etos23-monitor\.js/);
-assert.match(page,/app-tahfidz-2026\.css\?v=39\.6/);
-assert.match(read('sw.js'),/const VERSION='39\.6'/);
+assert.match(page,/app-tahfidz-2026\.css\?v=39\.7/);
+assert.match(read('sw.js'),/const VERSION='39\.7'/);
 const pwa=read('app-pwa.js');
 assert.doesNotMatch(pwa,/event\.preventDefault\s*\(/,'Native Chrome install prompt may not be intercepted');
 assert.match(pwa,/serviceWorker\.register\('\/sw\.js'/);
@@ -36,4 +36,4 @@ assert.match(edge,/\.directFetch\(UPSTREAM/);
 assert.match(read('api/public-attendance.js'),/etos23_report/);
 const apiCount=fs.readdirSync(path.join(root,'api')).filter(f=>f.endsWith('.js')).length;
 assert.ok(apiCount<=12,'Hobby cap violated');
-console.log('ETOS v39.6 PWA native installability, navy Tahfidz, Kajian links, ETOS23 read-only contract PASS');
+console.log('ETOS v39.7 PWA native installability, navy Tahfidz, Kajian links, ETOS23 read-only contract PASS');
