@@ -4,7 +4,7 @@ const labels={in_review:'Dalam review',revision_requested:'Perlu revisi',approve
 const label=v=>labels[v]||'Menunggu review';
 const node=(tag,value,cls)=>{const n=document.createElement(tag);if(value!=null)n.textContent=String(value);if(cls)n.className=cls;return n};
 const format=v=>v?new Intl.DateTimeFormat('id-ID',{dateStyle:'medium',timeStyle:'short',timeZone:'Asia/Makassar'}).format(new Date(v))+' WITA':'—';
-const pointTitle=(key,index)=>{if(key==='overall')return 'Keputusan akhir';const s=root.ETOS_IDP_SCHEMA.sections.find(x=>x.key===key);return (s?.title||key)+(s?.repeat?' · Poin '+(index+1):'')};
+const pointTitle=(key,index)=>{if(key==='overall')return 'Masukan umum';const s=root.ETOS_IDP_SCHEMA.sections.find(x=>x.key===key);return (s?.title||key)+(s?.repeat?' · Poin '+(index+1):'')};
 function noteCard(n){const box=node('article',null,'orb-note');const line=node('div',null,'orb-note-meta');line.append(node('strong',label(n.decision)),node('span',n.reviewer_name+' · '+(n.reviewer_role==='central'?'Tim Pusat':'Palu')));box.append(line,node('p',n.note),node('small',format(n.created_at)));return box}
 function renderHistory(rootEl,reviews,notes,exclude){rootEl.replaceChildren();const list=reviews.filter(r=>r.id!==exclude);if(!list.length){rootEl.append(node('p','Belum ada riwayat review sebelumnya.','orb-muted'));return}
  for(const r of list){const d=node('details',null,'orb-history');d.append(node('summary','Versi '+r.revision+' · '+label(r.status)));const mine=notes.filter(n=>n.review_id===r.id);if(!mine.length)d.append(node('p','Belum ada masukan.','orb-muted'));for(const n of mine){const item=node('div',null,'orb-history-item');item.append(node('strong',pointTitle(n.section_key,n.item_index)),noteCard(n));d.append(item)}rootEl.append(d)}
@@ -42,7 +42,7 @@ function render(rootEl,opts){
   block.append(bottom);sectionNodes.set(s.key,block);content.append(block);
  }
  layout.append(nav,content);rootEl.replaceChildren(layout);choose(active);
- const overall=notes.filter(n=>n.section_key==='overall');if(overall.length){const sum=node('section',null,'orb-decision');sum.append(node('h3','Keputusan akhir · '+label(review?.status)));for(const n of overall)sum.append(noteCard(n));rootEl.append(sum)}
+ const overall=notes.filter(n=>n.section_key==='overall');if(overall.length){const sum=node('section',null,'orb-decision');sum.append(node('h3','Masukan umum IDP'));for(const n of overall)sum.append(noteCard(n));rootEl.append(sum)}
 }
 root.ETOS_ORB={render,renderHistory,label,format,pointTitle,noteCard};
 })(window);
