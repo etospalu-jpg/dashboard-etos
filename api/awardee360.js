@@ -131,6 +131,9 @@ module.exports=async function handler(req,res){
     // Each source is restricted to this verified awardee id. Optional failures are explicit.
     const paths={
       books:'readmap_books?select=id,title,author,category,total_pages,current_page,status,created_at,updated_at&order=updated_at.desc&limit=1000',
+      monthly:'readmap_monthly_reports?select=month_start,submitted_at,no_reading&order=month_start.desc&limit=1000',
+      monthlyItems:'readmap_monthly_items?select=id,book_id,month_start,pages_read,insight,application,evidence_paths,updated_at&order=month_start.desc&limit=1000',
+      digitalIdp:'idp_plans?select=id,semester_start,status,revision,payload,updated_at,submitted_at&order=semester_start.desc&limit=30',
       reading:'readmap_reading_entries?select=id,book_id,week_start,pages_read,insight,evidence_paths,created_at&order=week_start.desc&limit=1000',
       weeks:'readmap_weekly_status?select=week_start,no_reading,note,submitted_at&order=week_start.desc&limit=1000',
       videos:'readmap_videos?select=id,youtube_id,title,duration_seconds,last_position_seconds,watched_intervals,status,insight,last_watched_at,created_at&order=created_at.desc&limit=1000',

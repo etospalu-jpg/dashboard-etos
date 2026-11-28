@@ -488,3 +488,5 @@ html,body{background:#ffffff!important;color:#182c48}
 .readmap-app .video-library .video-collection,
 .readmap-app .report-card{border-color:#dfe8f4}
 @media(max-width:640px){.brand .etos-white-logo{min-width:112px;min-height:47px;padding:8px 10px}.brand .etos-white-logo img{width:110px}}
+
+@media(max-width:767px){.readmap-app .mobile-dock{grid-template-columns:repeat(6,minmax(0,1fr));gap:3px}.readmap-app .mobile-dock button small{font-size:9px}.readmap-app .mobile-dock button span{font-size:21px}}

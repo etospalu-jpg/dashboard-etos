@@ -462,6 +462,8 @@ document.querySelectorAll('[data-mobile-view]').forEach(b=>b.addEventListener('c
  if(view==='insights'){updateAppNavigation('insights');scrollToApp('learning-insights');return}
  selectTab(view);scrollToApp(view+'-panel');
 }));
+on('hero-idp','click',()=>{if(!isDemo())location.href='/idp.html';else notice('Masuk dengan akun Awardee untuk membuka IDP pribadi.')});
+on('mobile-idp','click',()=>{if(!isDemo())location.href='/idp.html';else notice('Masuk dengan akun Awardee untuk membuka IDP pribadi.')});
 on('hero-book','click',()=>jumpTo('books',state.books.length?'reading-entry-card':'book-add-card'));
 on('hero-video','click',showVideoForm);
 on('quick-book','click',()=>jumpTo('books',state.books.length?'reading-entry-card':'book-add-card'));
