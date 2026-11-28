@@ -18,3 +18,5 @@ assert(monthly.includes('Asia/Makassar'));
 console.log('IDP and monthly READMAP contract checks: PASS');
 
 const X=require('../idp-export-xlsx.js');const zip=X.build({goals:[{goal:'=1+1',indicator:'A & B',deadline:'2027'}]},S.sections,'Contoh','2026-07-01');assert.equal(zip[0],80);assert.equal(zip[1],75);const rows=X.makeRows({goals:[{goal:'Target'}]},S.sections,'Contoh','2026-07-01');assert(rows.some(r=>r.cells.includes('Target')));console.log('IDP XLSX export contract: PASS');
+
+for(const p of ['idp-monitor.js','ops/idp-monitor-handler.js','api/idp-live.js','api/awardee360.js','app-awardee360-enhance.js'])new vm.Script(fs.readFileSync(p,'utf8'),{filename:p});assert(fs.readFileSync('idp.html','utf8').includes('idp-hero'));assert(fs.readFileSync('shell.html','utf8').includes('awardee-monitor-link'));assert(fs.readFileSync('api/awardee360.js','utf8').includes('readmap_monthly_items'));console.log('IDP monitoring release contracts: PASS');

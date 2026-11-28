@@ -3,6 +3,7 @@
 const $=id=>document.getElementById(id),S=window.ETOS_IDP_SCHEMA;
 const url='https://weklmapqizeldfdalbgs.supabase.co',key='sb_publishable_cFm2Jvj2jvFyKcxbGniVWw_PL2SL7HC';
 const staffMode=new URLSearchParams(location.search).get('mode')==='staff';
+if(staffMode){location.replace('/idp-monitor.html');return;}
 const db=window.supabase?.createClient(url,key,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true,storageKey:staffMode?'etos-idp-staff-v1':'etos-readmap-auth-v1'}});
 let member=null,staff=null,plan=null,model={},section=0,dirty=false,busy=false,grants=[],monPlan=null,monitorRows=[],loadedPeriod=null,editSerial=0,autosaveTimer=null;
 const notice=t=>{$('idp-notice').textContent=t||''};
