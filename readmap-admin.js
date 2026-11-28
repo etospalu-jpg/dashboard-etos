@@ -58,7 +58,7 @@ async function overview(){
   $('overview-stats').innerHTML=items.map(([k,v])=>'<div class="metric"><b>'+Number(v).toLocaleString('id-ID')+'</b><small>'+esc(k)+'</small></div>').join('');
   bars('overview-weeks',d.weekly,'hlm');
   bars('overview-categories',d.categories,'hlm');
-  $('overview-members').innerHTML=d.members.map(m=>'<div class="item"><strong>'+esc(m.name)+' · '+esc(m.angkatan)+'</strong><small>'+m.pages+' halaman · '+m.booksFinished+' buku selesai · '+m.videosFinished+' video selesai · '+m.weeks+' pekan laporan</small></div>').join('');
+  $('overview-members').innerHTML=d.members.map(m=>'<div class="item"><strong>'+esc(m.name)+' · '+esc(m.angkatan)+'</strong><small>'+m.pages+' halaman · '+m.booksFinished+' buku selesai · '+m.videosFinished+' video selesai · '+m.weeks+' bulan tercatat · '+esc(m.monthlyStatus||'Belum mengisi')+'</small></div>').join('');
  }catch(e){tell(e.message)}
 }
 $('reload-overview').addEventListener('click',overview);

@@ -87,25 +87,31 @@ module.exports=async function handler(req,res){
    return respond(res,200,{sessions:rows,archived:archived.map(x=>({id:x.id,name:x.activity_name,date:x.activity_date,source:x.source_type})),responses:response.map(x=>({...x,awardee_name:names.get(x.awardee_id)||'Awardee'}))});
   }
   if(action==='overview'){
-   const [br,rr,vr]=await Promise.all([
+   const [br,rr,vr,mr,hr]=await Promise.all([
     db.from('readmap_books').select('awardee_id,id,category,status'),
     db.from('readmap_reading_entries').select('awardee_id,week_start,pages_read,book_id'),
-    db.from('readmap_videos').select('awardee_id,status,duration_seconds,watched_intervals')
+    db.from('readmap_videos').select('awardee_id,status,duration_seconds,watched_intervals'),
+     db.from('readmap_monthly_items').select('awardee_id,month_start,pages_read,book_id'),
+     db.from('readmap_monthly_reports').select('awardee_id,month_start,submitted_at,no_reading')
    ]);
-   const books=check(br)||[],entries=check(rr)||[],videos=check(vr)||[];
+   const books=check(br)||[],headers=check(hr)||[],monthlyItems=check(mr)||[],videos=check(vr)||[];
+    const sent=new Set(headers.filter(x=>x.submitted_at).map(x=>x.awardee_id+':'+x.month_start));
+    const entries=[...(check(rr)||[]),...monthlyItems.filter(x=>sent.has(x.awardee_id+':'+x.month_start)).map(x=>({...x,week_start:x.month_start}))];
+    const month=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Makassar',year:'numeric',month:'2-digit'}).format(new Date())+'-01';
    const categories={};const map=new Map(books.map(x=>[x.id,x]));
    const weekly={},perAwardee={};
    function row(id){return perAwardee[id]||(perAwardee[id]={pages:0,booksFinished:0,videosFinished:0,reportedWeeks:new Set(),lastWeek:null})}
    for(const book of books){if(book.status==='Selesai')row(book.awardee_id).booksFinished++;}
    for(const entry of entries){
     const x=row(entry.awardee_id);x.pages+=Number(entry.pages_read||0);
-    x.reportedWeeks.add(entry.week_start);if(!x.lastWeek||entry.week_start>x.lastWeek)x.lastWeek=entry.week_start;
-    weekly[entry.week_start]=(weekly[entry.week_start]||0)+Number(entry.pages_read||0);
+    const key=entry.week_start.slice(0,7)+'-01';x.reportedWeeks.add(key);if(!x.lastWeek||key>x.lastWeek)x.lastWeek=key;
+    weekly[key]=(weekly[key]||0)+Number(entry.pages_read||0);
     const category=map.get(entry.book_id)?.category||'Lainnya';
     categories[category]=(categories[category]||0)+Number(entry.pages_read||0);
    }
    for(const video of videos){if(video.status==='Selesai')row(video.awardee_id).videosFinished++;}
-   const members=data.awardees.map(a=>{const x=row(a.id);return {name:a.name,angkatan:a.angkatan||'',username:data.mapped.get(a.id)?.username||'',pages:x.pages,booksFinished:x.booksFinished,videosFinished:x.videosFinished,weeks:x.reportedWeeks.size,lastWeek:x.lastWeek}});
+   for(const h of headers.filter(x=>x.submitted_at))row(h.awardee_id).reportedWeeks.add(h.month_start);
+    const members=data.awardees.map(a=>{const x=row(a.id);const h=headers.find(y=>y.awardee_id===a.id&&y.month_start===month);return {name:a.name,angkatan:a.angkatan||'',username:data.mapped.get(a.id)?.username||'',pages:x.pages,booksFinished:x.booksFinished,videosFinished:x.videosFinished,weeks:x.reportedWeeks.size,lastWeek:x.lastWeek,monthlyStatus:h?.submitted_at?'Sudah mengirim':h?'Draf':'Belum mengisi'}});
    return respond(res,200,{totals:{awardees:data.awardees.length,members:data.activeCount,books:books.length,booksFinished:books.filter(b=>b.status==='Selesai').length,pages:entries.reduce((n,e)=>n+Number(e.pages_read||0),0),readingReports:entries.length,videos:videos.length,videosFinished:videos.filter(v=>v.status==='Selesai').length},weekly,categories,members});
   }
   if(action==='gagasanReport'){

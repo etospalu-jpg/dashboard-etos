@@ -133,7 +133,31 @@ const notice=s=>{const el=$('notice');el.textContent=s||'';el.hidden=!s;if(s)el.
 const on=(id,event,fn)=>$(id).addEventListener(event,fn);
 const err=e=>notice(e?.message||String(e));
 const dateWeek=()=>{const d=new Date(new Date().toLocaleString('en-US',{timeZone:'Asia/Makassar'}));const offset=(d.getDay()+6)%7;d.setDate(d.getDate()-offset);return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-')};
-const currentWeek=dateWeek();
+const currentWeek=dateWeek(); // demo compatibility
+const currentMonth=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Makassar',year:'numeric',month:'2-digit'}).format(new Date())+'-01';
+const currentPeriod=()=>isDemo()?currentWeek:currentMonth;
+const monthOf=e=>String(e.month_start||e.week_start||'').slice(0,7)+'-01';
+const monthLabel=k=>new Intl.DateTimeFormat('id-ID',{month:'long',year:'numeric',timeZone:'Asia/Makassar'}).format(new Date(k+'T12:00:00+08:00'));
+const monthlyHeader=()=>state.monthlyReports?.find(x=>x.month_start===currentMonth);
+async function ensureMonth(){unwrap(await sb.from('readmap_monthly_reports').upsert({awardee_id:member(),month_start:currentMonth},{onConflict:'awardee_id,month_start',ignoreDuplicates:true}));}
+function renderMonthlyStatus(){
+ const h=monthlyHeader(),submitted=!!h?.submitted_at&&!isDemo();
+ $('month-state').textContent=isDemo()?'Mode contoh':submitted?'Sudah dikirim':h?'Draf — kirim setelah seluruh bacaan bulan ini dicatat':'Belum mengisi';
+ $('submit-month').disabled=submitted||isDemo();
+ $('reading-form').querySelector('button[type=submit]').disabled=submitted;
+}
+on('submit-month','click',async()=>{
+ if(isDemo()||monthlyHeader()?.submitted_at)return;
+ const btn=$('submit-month');btn.disabled=true;
+ try{
+  const has=state.entries.some(x=>x.monthly&&x.month_start===currentMonth);
+  if(!confirm(has?'Kirim laporan bulan ini? Setelah dikirim, laporan tidak dapat diubah.':'Kirim laporan nihil bacaan untuk bulan ini?'))return;
+  await ensureMonth();
+  const result=unwrap(await sb.from('readmap_monthly_reports').update({submitted_at:new Date().toISOString(),no_reading:!has}).eq('awardee_id',member()).eq('month_start',currentMonth).is('submitted_at',null).select('submitted_at').single());
+  if(!result?.submitted_at)throw Error('Laporan belum terkirim.');
+  await loadAll();notice('Laporan bulanan berhasil dikirim.');
+ }catch(error){err(error)}finally{renderMonthlyStatus()}
+});
 const unwrap=(value)=>{if(value.error)throw value.error;return value.data};
 const show=id=>$(id).hidden=false;
 const hide=id=>$(id).hidden=true;
@@ -185,35 +209,37 @@ async function identify(){
 async function loadAll(){
  const id=member();
  if(isDemo()){await refreshCovers();render();return}
- const [b,e,v]=await Promise.all([
+ const [b,e,v,m,h]=await Promise.all([
   sb.from('readmap_books').select('*').eq('awardee_id',id).order('created_at',{ascending:false}),
   sb.from('readmap_reading_entries').select('*').eq('awardee_id',id).order('week_start',{ascending:false}),
-  sb.from('readmap_videos').select('*').eq('awardee_id',id).order('created_at',{ascending:false})
+  sb.from('readmap_videos').select('*').eq('awardee_id',id).order('created_at',{ascending:false}),
+  sb.from('readmap_monthly_items').select('*').eq('awardee_id',id).order('month_start',{ascending:false}),
+  sb.from('readmap_monthly_reports').select('*').eq('awardee_id',id).order('month_start',{ascending:false})
  ]);
- state.books=unwrap(b)||[];state.entries=unwrap(e)||[];state.videos=unwrap(v)||[];
+ state.books=unwrap(b)||[];state.entries=[...(unwrap(m)||[]).map(x=>({...x,week_start:x.month_start,monthly:true})),...(unwrap(e)||[]).map(x=>({...x,monthly:false}))].sort((a,b)=>b.week_start.localeCompare(a.week_start));state.monthlyReports=unwrap(h)||[];state.videos=unwrap(v)||[];
  await refreshCovers();await refreshEvidence();render();
 }
 function render(){
- $('week-label').textContent='Pekan mulai Senin, '+currentWeek; $('week-chip').textContent='Pekan '+currentWeek.slice(8)+'/'+currentWeek.slice(5,7);
+ $('week-label').textContent='Periode '+monthLabel(currentMonth)+' · catat total bacaan tiap buku selama bulan ini.'; $('week-chip').textContent=monthLabel(currentMonth); renderMonthlyStatus();
  const previouslySelected=$('entry-book').value;
  $('entry-book').innerHTML=state.books.map(b=>'<option value="'+safe(b.id)+'">'+safe(b.title)+'</option>').join('');
  if(state.books.some(b=>b.id===previouslySelected))$('entry-book').value=previouslySelected;
  $('books-list').innerHTML=state.books.length?state.books.map(bookCard).join(''):emptyState('📚','Rak bukumu masih kosong','Tambahkan buku pertama dan unggah fotonya, supaya perjalanan bacamu makin hidup.');
  $('books-list').querySelectorAll('.book-art img').forEach(img=>{img.addEventListener('error',()=>img.remove(),{once:true})});
- $('reading-list').innerHTML=state.entries.length?state.entries.map(e=>{const b=state.books.find(x=>x.id===e.book_id),paths=Array.isArray(e.evidence_paths)?e.evidence_paths:[],urls=paths.map(p=>isDemo()?p:state.evidenceUrls[p]).filter(Boolean);return '<div class="item"><strong>'+safe(b?.title||'Buku')+'</strong><small>'+safe(e.week_start)+' · '+e.pages_read+' halaman</small><p>'+safe(e.insight)+'</p>'+(urls.length?'<div class="reading-evidence-gallery">'+urls.map((url,i)=>'<a href="'+safe(url)+'" target="_blank" rel="noopener noreferrer" aria-label="Lihat bukti '+(i+1)+'"><img src="'+safe(url)+'" alt="Foto bukti '+(i+1)+'" loading="lazy"></a>').join('')+'</div><button type="button" class="secondary" data-remove-evidence="'+safe(e.id)+'">Hapus foto bukti</button>':paths.length?'<small>Foto tidak tersedia. Coba muat ulang halaman.</small>':'')+'</div>'}).join(''):emptyState('✍️','Belum ada catatan pekanan','Mulai catat satu hal menarik dari bacaanmu pekan ini.');
+ $('reading-list').innerHTML=state.entries.length?state.entries.map(e=>{const b=state.books.find(x=>x.id===e.book_id),paths=Array.isArray(e.evidence_paths)?e.evidence_paths:[],urls=paths.map(p=>isDemo()?p:state.evidenceUrls[p]).filter(Boolean);return '<div class="item"><strong>'+safe(b?.title||'Buku')+'</strong><small>'+safe(e.monthly?monthLabel(e.month_start):e.week_start+' (arsip pekanan)')+' · '+e.pages_read+' halaman</small><p>'+safe(e.insight)+'</p>'+(urls.length?'<div class="reading-evidence-gallery">'+urls.map((url,i)=>'<a href="'+safe(url)+'" target="_blank" rel="noopener noreferrer" aria-label="Lihat bukti '+(i+1)+'"><img src="'+safe(url)+'" alt="Foto bukti '+(i+1)+'" loading="lazy"></a>').join('')+'</div><button type="button" class="secondary" data-remove-evidence="'+safe(e.id)+'">Hapus foto bukti</button>':paths.length?'<small>Foto tidak tersedia. Coba muat ulang halaman.</small>':'')+'</div>'}).join(''):emptyState('✍️','Belum ada catatan bulanan','Mulai catat satu hal menarik dari bacaanmu bulan ini.');
  const total=state.entries.reduce((a,e)=>a+Number(e.pages_read||0),0);
  const complete=state.books.filter(b=>b.status==='Selesai').length;
  $('stats').innerHTML=[['Halaman dilaporkan',total],['Buku selesai',complete],['Video selesai',state.videos.filter(x=>x.status==='Selesai').length]].map(([k,v])=>'<div class="metric"><b>'+v+'</b><small>'+k+'</small></div>').join('');
  const weekly=new Map();
  for(let i=7;i>=0;i--){
-  const d=new Date(currentWeek+'T12:00:00+08:00');
-  d.setUTCDate(d.getUTCDate()-7*i);
-  const date=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Makassar',year:'numeric',month:'2-digit',day:'2-digit'}).format(d);
+  const d=new Date(currentMonth+'T12:00:00+08:00');
+   d.setUTCMonth(d.getUTCMonth()-i);
+   const date=d.toISOString().slice(0,7)+'-01';
   weekly.set(date,0);
  }
- state.entries.forEach(e=>{if(weekly.has(e.week_start))weekly.set(e.week_start,weekly.get(e.week_start)+Number(e.pages_read||0))});
+ state.entries.forEach(e=>{if(weekly.has(monthOf(e)))weekly.set(monthOf(e),weekly.get(monthOf(e))+Number(e.pages_read||0))});
  const highs=Math.max(1,...weekly.values());
- $('reading-chart').innerHTML=[...weekly].map(([k,v])=>'<div class="chart-week" title="'+safe(k)+' · '+v+' halaman"><span class="chart-value">'+v+'</span><div class="chart-track"><div class="chart-bar" style="height:'+Math.max(3,Math.round(100*v/highs))+'%"></div></div><small>'+safe(k.slice(5))+'</small></div>').join('');
+ $('reading-chart').innerHTML=[...weekly].map(([k,v])=>'<div class="chart-week" title="'+safe(k)+' · '+v+' halaman"><span class="chart-value">'+v+'</span><div class="chart-track"><div class="chart-bar" style="height:'+Math.max(3,Math.round(100*v/highs))+'%"></div></div><small>'+safe(k.slice(0,7))+'</small></div>').join('');
  const categories=new Map();
  state.entries.forEach(e=>{const b=state.books.find(x=>x.id===e.book_id);if(b)categories.set(b.category,(categories.get(b.category)||0)+Number(e.pages_read||0))});
  $('category-chart').innerHTML=categories.size?[...categories].sort((a,b)=>b[1]-a[1]).map(([cat,n])=>'<div class="cat-row"><span>'+safe(cat)+'</span><div><div style="width:'+Math.round(100*n/Math.max(1,...categories.values()))+'%"></div></div><strong>'+n+' hlm</strong></div>').join('') :'<p class="empty-state">Kategori bacaan favoritmu akan terlihat setelah kamu mengisi laporan.</p>';
@@ -267,6 +293,9 @@ function selectReadingBook(){
  const b=selectedBook();
  if(!b)return updateReadingForm();
  const p=bookProgress(b);
+ const existing=state.entries.find(x=>x.book_id===b.id&&x.monthly&&x.month_start===currentMonth);
+ if(existing){$('entry-mode').value=existing.input_mode;$('from-page').value=existing.from_page||1;$('to-page').value=existing.to_page||1;$('pages-read').value=existing.pages_read;$('entry-insight').value=existing.insight;$('entry-application').value=existing.application||'';updateReadingForm();return;}
+ $('entry-insight').value='';$('entry-application').value='';
  const next=p.total&&p.current>=p.total?1:Math.max(1,p.current+1);
  $('from-page').value=Math.min(20000,next);
  $('to-page').value=Math.min(p.total||20000,Math.max(next,next+9));
@@ -284,13 +313,14 @@ async function saveBookPosition(b,position,total){
 }
 
 on('reading-form','submit',async e=>{e.preventDefault();const submit=e.target.querySelector('button[type=submit]');if(submit.disabled)return;submit.disabled=true;const uploaded=[];let persisted=false;try{
- const mode=$('entry-mode').value,from=Number($('from-page').value),to=Number($('to-page').value);
+ if(!isDemo()&&monthlyHeader()?.submitted_at)throw Error('Laporan bulan ini sudah dikirim.');
+  const mode=$('entry-mode').value,from=Number($('from-page').value),to=Number($('to-page').value);
  const pages=mode==='rentang'?to-from+1:Number($('pages-read').value);
  if(!Number.isInteger(pages)||pages<1||pages>20000||(mode==='rentang'&&(!Number.isInteger(from)||from<1||to>20000)))throw Error('Periksa jumlah halaman.');
  const bookId=$('entry-book').value;if(!bookId)throw Error('Tambahkan buku terlebih dahulu.');
- const payload={awardee_id:member(),book_id:bookId,week_start:currentWeek,input_mode:mode,from_page:mode==='rentang'?from:null,to_page:mode==='rentang'?to:null,pages_read:pages,insight:$('entry-insight').value.trim()};
+ const payload={awardee_id:member(),book_id:bookId,week_start:currentWeek,input_mode:mode,from_page:mode==='rentang'?from:null,to_page:mode==='rentang'?to:null,pages_read:pages,insight:$('entry-insight').value.trim(),application:$('entry-application').value.trim()};
  const b=state.books.find(x=>x.id===bookId);
- const current=state.entries.find(item=>item.book_id===bookId&&item.week_start===currentWeek);
+ const current=state.entries.find(item=>item.book_id===bookId&&item.week_start===currentPeriod()&&(isDemo()||item.monthly));
  const previousPhotos=Array.isArray(current?.evidence_paths)?current.evidence_paths:[];
  const photoFiles=Array.from($('entry-evidence').files||[]);
  if(photoFiles.length>EVIDENCE_LIMIT)throw Error('Maksimal tiga foto bukti per laporan.');
@@ -309,7 +339,9 @@ on('reading-form','submit',async e=>{e.preventDefault();const submit=e.target.qu
   else state.entries.unshift({...payload,id:newId()});
   persisted=true;demoPersist();render();
  }else{
-  unwrap(await sb.from('readmap_reading_entries').upsert(payload,{onConflict:'awardee_id,week_start,book_id'}));
+  await ensureMonth();
+   const {week_start,...fields}=payload;
+   unwrap(await sb.from('readmap_monthly_items').upsert({...fields,month_start:currentMonth,updated_at:new Date().toISOString()},{onConflict:'awardee_id,month_start,book_id'}));
   persisted=true;
   if(photoFiles.length)await cleanEvidence(previousPhotos);
   await loadAll();
@@ -325,23 +357,24 @@ on('reading-form','submit',async e=>{e.preventDefault();const submit=e.target.qu
    await loadAll();
   }
  }
- $('entry-insight').value='';$('entry-evidence').value='';$('entry-evidence-help').textContent='Boleh dikosongkan. Foto baru mengganti bukti sebelumnya.';
+ $('entry-insight').value='';$('entry-application').value='';$('entry-evidence').value='';$('entry-evidence-help').textContent='Boleh dikosongkan. Foto baru mengganti bukti sebelumnya.';
  updateReadingForm();
- notice('Laporan tersimpan.'+(position===null?' Isi posisi halaman terakhir untuk menghitung persentase buku.':' Progres bukumu juga diperbarui.'));
+ notice('Draf bacaan tersimpan. Kirim laporan jika sudah lengkap.'+(position===null?' Isi posisi halaman terakhir untuk menghitung persentase buku.':' Progres bukumu juga diperbarui.'));
 
- }catch(error){if(!persisted&&uploaded.length)await cleanEvidence(uploaded);err(error)}finally{submit.disabled=false}});
+ }catch(error){if(!persisted&&uploaded.length)await cleanEvidence(uploaded);err(error)}finally{renderMonthlyStatus()}});
 on('entry-evidence','change',()=>{const n=$('entry-evidence').files?.length||0;$('entry-evidence-help').textContent=n?n+' foto dipilih. Maksimal tiga; foto lama akan diganti setelah berhasil disimpan.':'Boleh dikosongkan. Foto baru mengganti bukti sebelumnya.'});
 $('reading-list').addEventListener('click',async e=>{
  const button=e.target.closest('button[data-remove-evidence]');if(!button)return;
  const entry=state.entries.find(item=>item.id===button.dataset.removeEvidence);
  if(!entry||!(entry.evidence_paths||[]).length)return;
+ if(!isDemo()&&(!entry.monthly||state.monthlyReports?.some(x=>x.month_start===entry.month_start&&x.submitted_at)))return notice('Bukti laporan arsip atau terkirim tidak dapat diubah.');
  if(!confirm('Hapus seluruh foto bukti dari laporan ini? Catatan bacaan tetap disimpan.'))return;
  button.disabled=true;
  try{
   const old=entry.evidence_paths.slice();
   if(isDemo()){entry.evidence_paths=[];demoPersist();render()}
   else{
-   unwrap(await sb.from('readmap_reading_entries').update({evidence_paths:[]}).eq('id',entry.id).eq('awardee_id',member()));
+   unwrap(await sb.from(entry.monthly?'readmap_monthly_items':'readmap_reading_entries').update({evidence_paths:[]}).eq('id',entry.id).eq('awardee_id',member()));
    await cleanEvidence(old);await loadAll();
   }
   notice('Foto bukti berhasil dihapus.');
@@ -355,7 +388,8 @@ $('books-list').addEventListener('click',async e=>{
  if(button.dataset.editBook){const editor=button.closest('article').querySelector('.book-position-editor');editor.hidden=!editor.hidden;if(!editor.hidden)editor.querySelector('[data-current]').focus();return;}
  if(button.dataset.deleteBook){
   const reports=state.entries.filter(x=>x.book_id===id).length;
-  if(!confirm('Hapus buku "'+b.title+'" dari rak?'+(reports?' '+reports+' catatan bacaan terkait juga akan dihapus.':'')))return;
+  if(reports&&!isDemo())return notice('Buku memiliki riwayat laporan dan tidak dapat dihapus. Tandai selesai agar histori tetap utuh.');
+  if(!confirm('Hapus buku "'+b.title+'" dari rak?'))return;
   button.disabled=true;
   try{
    if(isDemo()){state.books=state.books.filter(x=>x.id!==id);state.entries=state.entries.filter(x=>x.book_id!==id);demoPersist();await loadAll();}
