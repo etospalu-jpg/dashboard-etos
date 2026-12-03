@@ -35,7 +35,7 @@ function ensurePanel(){
    </div>
    <div class="grid sm:grid-cols-2 xl:grid-cols-4 gap-3 mt-5">
     <label><span class="text-[9px] uppercase tracking-[.1em] font-bold text-[#71869d]">Periode Pembinaan</span><select id="attendance-detail-period" class="input select mt-2"></select></label>
-    <label><span class="text-[9px] uppercase tracking-[.1em] font-bold text-[#71869d]">Tampilkan</span><select id="attendance-detail-mode" class="input select mt-2" onchange="attendanceDetailModeChanged()"><option value="period">Satu Periode</option><option value="month">Bulan Tertentu</option><option value="date">Tanggal Tertentu</option><option value="range">Rentang Tanggal</option></select></label>
+    <label><span class="text-[9px] uppercase tracking-[.1em] font-bold text-[#71869d]">Tampilkan</span><select id="attendance-detail-mode" class="input select mt-2" onchange="attendanceDetailModeChanged()"><option value="period">Satu Periode</option><option value="month">Bulan Pembinaan</option><option value="date">Tanggal Tertentu</option><option value="range">Rentang Tanggal</option></select></label>
     <label id="attendance-detail-month-wrap" class="hidden"><span class="text-[9px] uppercase tracking-[.1em] font-bold text-[#71869d]">Bulan</span><input id="attendance-detail-month" type="month" class="input mt-2"></label>
     <label id="attendance-detail-date-wrap" class="hidden"><span class="text-[9px] uppercase tracking-[.1em] font-bold text-[#71869d]">Tanggal</span><input id="attendance-detail-date" type="date" class="input mt-2"></label>
     <label id="attendance-detail-from-wrap" class="hidden"><span class="text-[9px] uppercase tracking-[.1em] font-bold text-[#71869d]">Dari</span><input id="attendance-detail-from" type="date" class="input mt-2"></label>
@@ -65,7 +65,7 @@ function currentParams(){
  }else if(mode==='range'){
   from=document.getElementById('attendance-detail-from')?.value||null;to=document.getElementById('attendance-detail-to')?.value||null;
  }
- return{periodeId:document.getElementById('attendance-detail-period')?.value||document.getElementById('attendance-period')?.value||null,from,to};
+ return{periodeId:document.getElementById('attendance-detail-period')?.value||document.getElementById('attendance-period')?.value||null,from,to,reportingMonth:mode==='month'?from:null};
 }
 function periodOptions(periods,selected){
  const el=document.getElementById('attendance-detail-period');if(!el)return;
@@ -81,7 +81,7 @@ function render(data){
  root.innerHTML=`<div class="space-y-3">${sessions.map(s=>`
   <details class="card-flat overflow-hidden">
    <summary class="p-4 md:p-5 cursor-pointer list-none flex flex-col md:flex-row md:items-center justify-between gap-3">
-    <div><div class="text-[12px] font-extrabold">${e(s.nama||'Agenda')}</div><div class="text-[9px] text-[#70849a] mt-1">${e(fmt(s.tanggal))} · Target ${e(s.target||'Umum')}</div></div>
+    <div><div class="text-[12px] font-extrabold">${e(s.nama||'Agenda')}</div><div class="text-[9px] text-[#70849a] mt-1">${e(fmt(s.tanggal))}${s.reportingMonth&&s.reportingMonth.slice(0,7)!==String(s.tanggal||'').slice(0,7)?' · Bulan pembinaan '+e(s.reportingMonth.slice(0,7)):''} · Target ${e(s.target||'Umum')}</div></div>
     <div class="flex flex-wrap gap-2"><span class="pill pill-green">Hadir ${Number(s.hadir)||0}</span><span class="pill pill-gray">Izin ${Number(s.izin)||0}</span><span class="pill pill-gold">Sakit ${Number(s.sakit)||0}</span><span class="pill pill-gray">Alpa ${Number(s.alpa)||0}</span><span class="pill pill-gray">Klik detail</span></div>
    </summary>
    <div class="border-t border-[#e3eaf4] p-3 flex justify-end"><button type="button" class="btn btn-soft" onclick="event.stopPropagation();openEmailCenter(JSON.parse(decodeURIComponent('${encodeURIComponent(JSON.stringify({name:'Email '+(s.nama||'Agenda'),audienceType:'attendance_status',filter:{sessionId:s.id,statuses:['Hadir']},context:{agenda:s.nama||'',tanggal:s.tanggal||''}}))}')))"><i data-lucide="mail-plus" class="w-4 h-4"></i>Email Peserta Hadir</button></div>
@@ -111,9 +111,9 @@ function ensureXLSX(){if(window.XLSX)return Promise.resolve(window.XLSX);if(xlsx
 function exportRows(data){
  const detail=[],sessions=[],recap=new Map();
  for(const s of data?.sessions||[]){
-  sessions.push({Tanggal:s.tanggal,Agenda:s.nama,Target:s.target,Hadir:s.hadir,Izin:s.izin,Sakit:s.sakit,Alpa:s.alpa,Total:s.total});
+  sessions.push({Tanggal:s.tanggal,'Bulan Pembinaan':(s.reportingMonth||s.tanggal||'').slice(0,7),Agenda:s.nama,Target:s.target,Hadir:s.hadir,Izin:s.izin,Sakit:s.sakit,Alpa:s.alpa,Total:s.total});
   for(const r of s.records||[]){
-   detail.push({Tanggal:s.tanggal,Agenda:s.nama,'ID Awardee':r.id,Nama:r.nama,Angkatan:r.angkatan,Status:r.status});
+   detail.push({Tanggal:s.tanggal,'Bulan Pembinaan':(s.reportingMonth||s.tanggal||'').slice(0,7),Agenda:s.nama,'ID Awardee':r.id,Nama:r.nama,Angkatan:r.angkatan,Status:r.status});
    const k=r.id||r.nama;if(!recap.has(k))recap.set(k,{'ID Awardee':r.id,Nama:r.nama,Angkatan:r.angkatan,Hadir:0,Izin:0,Sakit:0,Alpa:0,'Belum Dicatat':0,'Total Tercatat':0,'Kehadiran (%)':0});
    const x=recap.get(k),st=String(r.status||'').toLowerCase();if(st==='hadir')x.Hadir++;else if(st==='izin')x.Izin++;else if(st==='sakit')x.Sakit++;else if(st==='alpa')x.Alpa++;else x['Belum Dicatat']++;if(['hadir','izin','sakit','alpa'].includes(st))x['Total Tercatat']++;
   }
