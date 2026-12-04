@@ -33,6 +33,7 @@ begin
    own:=jsonb_build_object('token',p_token,'card',p_card,'skipped',coalesce((own->>'skipped')::boolean,false),'done',false);
   elsif p_action='skip' then
    if own is null or coalesce((own->>'card')::integer,0)=0 or (own->>'skipped')::boolean or (own->>'done')::boolean then raise exception 'Kesempatan ganti tidak tersedia'; end if;
+   if 24-cardinality(s.retired)-(select count(*) from jsonb_each(s.claims)c where (c.value->>'card')::integer>0) <= (select count(*) from public.awardees a where a.status='Aktif' and coalesce((s.claims->a.id::text->>'card')::integer,0)=0) then raise exception 'Kesempatan ganti tidak tersedia: kartu cadangan harus cukup untuk semua peserta'; end if;
    s.retired:=array_append(s.retired,(own->>'card')::integer);own:=own||'{"card":0,"skipped":true}'::jsonb;
   elsif p_action='done' then
    if own is null or coalesce((own->>'card')::integer,0)=0 then raise exception 'Buka kartu terlebih dahulu'; end if;
