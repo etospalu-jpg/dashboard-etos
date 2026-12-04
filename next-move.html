@@ -5,7 +5,7 @@
 const root=document.getElementById('app'),notice=document.getElementById('notice'),esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const chapters=['The Unexpected','The Undiscovered','The Connection','The Crossroads'],labels={draft:'Persiapan',lobby:'Lobby',game:'Mystery Conversation',prepare:'Persiapan The Summit',summit:'The Summit',legacy:'The Legacy',completed:'Selesai'},phases=Object.keys(labels);
 const prompts=[['growth','My Growth','Apa perkembangan paling berarti semester ini?'],['discovery','My Discovery','Potensi dan kebutuhan pengembangan apa yang baru kamu sadari?'],['direction','My Direction','Seperti apa dirimu yang ingin kamu wujudkan pada Juni 2027?'],['move','My Next Move','Tiga target terukur beserta langkah konkret untuk mencapainya.'],['impact','My Impact','Kontribusi apa yang ingin kamu berikan kepada lingkungan?']];
-let token='',mode='',data=null,signature='',busy=false,localRoad={},roadDirty=false,letterDraft='',lastError='',inviteLink='';
+let token='',mode='',data=null,signature='',busy=false,localRoad={},roadDirty=false,letterDraft='',lastError='',inviteLink='',attendanceDirty=false,saveTimer=null,roadVersion=0;
 try{token=sessionStorage.getItem('etos-next-move')||''}catch{}
 const fragment=new URLSearchParams(location.hash.slice(1)).get('invite');if(fragment){token=fragment;try{sessionStorage.setItem('etos-next-move',token)}catch{}history.replaceState(null,'',location.pathname+location.search)}
 function message(m,error=false){notice.innerHTML=m?'<div class="'+(error?'error':'muted')+'">'+esc(m)+'</div>':''}
@@ -16,8 +16,8 @@ function timer(s){return s.deadline?'<div class="timer" id="timer" data-until="'
 function tick(){const x=document.getElementById('timer');if(x){const sec=Math.max(0,Math.ceil((Number(x.dataset.until)-Date.now())/1000));x.textContent=Math.floor(sec/60)+':'+String(sec%60).padStart(2,'0')}}
 function status(s){return '<section class="card"><div class="row split"><span class="eyebrow">PERJALANAN</span><span class="pill">'+esc(labels[s.phase])+'</span></div><div class="progress" style="margin:12px 0"><i style="width:'+Math.round(phases.indexOf(s.phase)*100/6)+'%"></i></div><div class="muted">'+s.played.length+'/'+s.present.length+' sharing · '+s.presented.length+'/'+s.present.length+' presentasi</div></section>'}
 function question(s){return '<section class="card"><div class="eyebrow">CHAPTER 0'+(s.round+1)+' · '+esc(chapters[s.round])+'</div><h2>'+ (s.current?esc(name(s.current)):'Menunggu undian')+'</h2>'+(s.question?'<div class="question">'+esc(s.question)+'</div>'+timer(s)+(s.twist?'<p class="stage"><strong>'+esc(s.twist)+'</strong>'+(s.partner?'<br>'+esc(name(s.partner)):'')+'</p>':''):'<p class="muted">'+(s.current?'Menunggu kartu misteri dibuka.':'Fasilitator akan menentukan giliran berikutnya.')+'</p>')+'</section>'}
-function login(){root.innerHTML='<section class="card"><h2>Masuk perjalanan</h2><p>Gunakan tautan undangan pribadi yang diberikan fasilitator. Tidak perlu akun dashboard.</p><label>Kode undangan<input id="code" autocomplete="off" spellcheck="false" placeholder="Tempel kode undangan"></label>'+button('Gabung kegiatan','join')+' '+button('Kendali fasilitator','admin',false,true)+'</section>'}
-function render(force=false){if(!data){login();return}const s=data.state;const sig=JSON.stringify(mode==='admin'?data:{state:s,sealed:data.me.sealed,letter:data.me.letter});if(!force&&sig===signature)return;if(!force&&root.contains(document.activeElement)&&['TEXTAREA','INPUT','SELECT'].includes(document.activeElement.tagName))return;signature=sig;
+function login(){root.innerHTML='<section class="card"><h2>Masuk perjalanan</h2><p>Gunakan tautan undangan pribadi yang diberikan fasilitator. Tidak perlu akun dashboard.</p><label>Kode undangan<input id="code" autocomplete="off" spellcheck="false" placeholder="Tempel kode undangan (atau ulangi Gabung)"></label>'+button('Gabung kegiatan','join')+' '+button('Kendali fasilitator','admin',false,true)+'</section>'}
+function render(force=false){if(!data){login();return}const s=data.state;const sig=JSON.stringify(mode==='admin'?data:{state:s,sealed:data.me.sealed,letter:data.me.letter});if(!force&&(sig===signature||attendanceDirty))return;if(!force&&root.contains(document.activeElement)&&['TEXTAREA','INPUT','SELECT'].includes(document.activeElement.tagName))return;signature=sig;
 let h=status(s);
 if(mode==='admin'){
  const list=data.roster,ent=data.entries;h+='<section class="card"><div class="row split"><h2>Game Master</h2><span class="pill">'+list.length+' Etoser aktif</span></div><div class="row">'+button('Muat ulang','refresh',false,true)+button('Unduh laporan JSON','export',false,true)+'</div>';
@@ -37,20 +37,21 @@ if(mode==='admin'){
 root.innerHTML=h;tick()}
 async function refresh(force=false){if(busy&&!force)return;try{const next=await api(mode==='admin'?'admin':'poll',mode==='admin'?{}:{token});if(mode==='guest'&&!roadDirty)localRoad={...next.me.roadmap};data=next;render(force);if(lastError){message('Koneksi kembali normal.');lastError=''}}catch(e){lastError=e.message;message(e.message,true);if(!data)login()}}
 async function enter(t){token=t;const d=await api('join',{token});mode='guest';data=d;localRoad={...d.me.roadmap};try{sessionStorage.setItem('etos-next-move',token)}catch{}render(true)}
-root.addEventListener('input',e=>{if(e.target.dataset.road){localRoad[e.target.dataset.road]=e.target.value;roadDirty=true}if(e.target.id==='letter')letterDraft=e.target.value});
+async function autosave(){if(mode!=='guest'||!roadDirty||!['prepare','summit'].includes(data?.state?.phase))return;if(busy){saveTimer=setTimeout(autosave,800);return}const v=roadVersion;busy=true;try{await api('save',{token,roadmap:localRoad});if(v===roadVersion)roadDirty=false;message('Roadmap tersimpan otomatis.')}catch(e){message('Belum tersimpan. Gunakan tombol Simpan ketika jaringan kembali.',true)}finally{busy=false;if(v!==roadVersion)saveTimer=setTimeout(autosave,800)}}
+root.addEventListener('input',e=>{if(e.target.dataset.road){localRoad[e.target.dataset.road]=e.target.value;roadDirty=true;roadVersion++;clearTimeout(saveTimer);saveTimer=setTimeout(autosave,1000)}if(e.target.matches('input[data-id]'))attendanceDirty=true;if(e.target.id==='letter')letterDraft=e.target.value});
 root.addEventListener('change',e=>{if(e.target.id==='notePerson'){document.getElementById('note').value=data.entries.find(x=>x.awardee_id===e.target.value)?.note||''}});
 root.addEventListener('click',async e=>{const b=e.target.closest('[data-action]');if(!b||busy)return;const a=b.dataset.action;busy=true;b.disabled=true;try{
- if(a==='join'){await enter(document.getElementById('code').value.trim());message('Berhasil bergabung.')}
+ if(a==='join'){await enter(document.getElementById('code').value.trim()||token);message('Berhasil bergabung.')}
  else if(a==='admin'){const d=await api('admin');mode='admin';data=d;render(true)}
  else if(a==='logout'){try{sessionStorage.removeItem('etos-next-move')}catch{}token='';data=null;mode='';signature='';localRoad={};roadDirty=false;letterDraft='';login()}
  else if(a==='refresh'){await refresh(true)}
  else if(a==='invite'){const d=await api('invite',{id:b.dataset.id});inviteLink=location.origin+location.pathname+'#invite='+d.token;try{await navigator.clipboard.writeText(inviteLink);message('Tautan pribadi disalin. Bagikan hanya kepada Etoser terkait.')}catch{message('Salin tautan yang muncul di bawah.')}await refresh(true)}
  else if(a==='copy'){await navigator.clipboard.writeText(inviteLink);message('Tautan disalin.')}
  else if(a==='export'){const blob=new Blob([JSON.stringify({event:'THE NEXT MOVE',...data},null,2)],{type:'application/json'});const url=URL.createObjectURL(blob),x=document.createElement('a');x.href=url;x.download='the-next-move-report.json';x.click();URL.revokeObjectURL(url)}
- else if(a==='attendance'){await api(a,{ids:[...root.querySelectorAll('input[data-id]:checked')].map(x=>x.dataset.id)});await refresh(true)}
- else if(a==='phase'){await api(a,{phase:phases[phases.indexOf(data.state.phase)+1]});await refresh(true)}
+ else if(a==='attendance'){await api(a,{ids:[...root.querySelectorAll('input[data-id]:checked')].map(x=>x.dataset.id)});attendanceDirty=false;await refresh(true)}
+ else if(a==='phase'){if(attendanceDirty)throw Error('Simpan daftar kehadiran terlebih dahulu.');await api(a,{phase:phases[phases.indexOf(data.state.phase)+1]});await refresh(true)}
  else if(a==='card'){await api(a,{token,card:Number(b.dataset.card)});await refresh(true)}
- else if(a==='save'){await api(a,{token,roadmap:localRoad});roadDirty=false;message('Roadmap tersimpan.');await refresh(true)}
+ else if(a==='save'){clearTimeout(saveTimer);await api(a,{token,roadmap:localRoad});roadDirty=false;message('Roadmap tersimpan.');await refresh(true)}
  else if(a==='seal'){if(!confirm('Segel surat? Surat tidak dapat diubah lagi.'))return;await api(a,{token,letter:letterDraft});letterDraft='';await refresh(true)}
  else if(a==='note'){await api(a,{id:document.getElementById('notePerson').value,note:document.getElementById('note').value});message('Catatan tersimpan.');await refresh(true)}
  else{await api(a);await refresh(true)}
