@@ -1,3 +1,4 @@
+const nextMoveHandler=require('../next-move-handler');
 const tahfidzHandler=require('../tahfidz-handler');
 const etos23Handler=require('../etos23-report-handler');
 const PROJECT_URL='https://weklmapqizeldfdalbgs.supabase.co';
@@ -32,7 +33,9 @@ module.exports=async function handler(req,res){
  // /tulisan/:ref is internally rewritten here; keep SSR Open Graph on the .com domain.
  if(req.method==='GET'&&typeof req.query?.ref==='string')return articlePage(req,res);
  if(!['GET','POST'].includes(req.method))return out(res,405,{success:false,error:'Method not allowed'},'no-store');
+ if(req.method==='GET'&&String(req.query?.next_move_health||'')==='1')return nextMoveHandler(req,res);
  if(req.method==='GET'&&String(req.query?.data_health||'')==='1')return dataHealth(res);
+ if(req.method==='POST'&&req.body?.action==='next_move')return nextMoveHandler(req,res);
  if(req.method==='POST'&&req.body?.action==='tahfidz2026')return tahfidzHandler(req,res);
  if(req.method==='POST'&&req.body?.action==='etos23_report')return etos23Handler(req,res);
  if(req.method==='POST'&&req.body?.action==='public_data')return publicData(req,res);
