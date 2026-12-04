@@ -33,6 +33,7 @@ module.exports=async function handler(req,res){
  // /tulisan/:ref is internally rewritten here; keep SSR Open Graph on the .com domain.
  if(req.method==='GET'&&typeof req.query?.ref==='string')return articlePage(req,res);
  if(!['GET','POST'].includes(req.method))return out(res,405,{success:false,error:'Method not allowed'},'no-store');
+ if(req.method==='GET'&&String(req.query?.closing_circle_health||'')==='1')return closingCircleHandler(req,res);
  if(req.method==='GET'&&String(req.query?.data_health||'')==='1')return dataHealth(res);
  if(req.method==='POST'&&req.body?.action==='closing_circle')return closingCircleHandler(req,res);
  if(req.method==='POST'&&req.body?.action==='tahfidz2026')return tahfidzHandler(req,res);
