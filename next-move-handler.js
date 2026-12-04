@@ -8,7 +8,7 @@ module.exports=async(req,res)=>{
   if(!health&&req.method!=='POST')return send(405,{success:false,error:'Method not allowed'});
   const params=req.body?.params||{};
   if(JSON.stringify(params).length>16000)return send(413,{success:false,error:'Permintaan terlalu panjang.'});
-  const adminActions=['admin','invite','attendance','phase','draw','reveal','twist','skip','done','speaker','speakerDone','note'];
+  const adminActions=['admin','releaseName','attendance','phase','draw','reveal','twist','skip','done','speaker','speakerDone','note'];
   const headers={apikey:session.PUBLISHABLE_KEY,'Content-Type':'application/json'};
   if(adminActions.includes(String(params.action||''))){
    if(!session.verify(req))return send(401,{success:false,error:'Masuk dengan PIN Superadmin pada dashboard terlebih dahulu.'});
