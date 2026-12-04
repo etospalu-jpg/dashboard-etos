@@ -24,7 +24,7 @@ async function entry(token){if(typeof token!=='string'||!/^[a-f0-9]{64}$/.test(t
 function publicState(s){return {phase:s.phase,round:s.round,played:s.played,current:s.current,question:s.question,twist:s.twist,partner:s.partner,presented:s.presented,speaker:s.speaker,deadline:s.deadline,present:s.present}}
 const phases=['draft','lobby','game','prepare','summit','legacy','completed'];
 Deno.serve(async(req)=>{const res=null;try{
- if(req.method==='GET'&&new URL(req.url).searchParams.get('next_move_health')==='1'){await event();return reply(res,200,{success:true,data:{ready:true,active:(await roster()).length}})}
+ if(req.method==='GET'&&new URL(req.url).searchParams.get('next_move_health')==='1'){await event();return reply(res,200,{success:true,data:{ready:true,active:(await roster()).length,entryMode:'name-selection'}})}
  if(req.method!=='POST')fail('Method not allowed',405);
  const payload=await req.json().catch(()=>({}));const p=payload?.params||{},a=String(p.action||'');if(JSON.stringify(p).length>16000)fail('Permintaan terlalu panjang.',413);
  const adminActions=['admin','releaseName','attendance','phase','draw','reveal','twist','skip','done','speaker','speakerDone','note'];
