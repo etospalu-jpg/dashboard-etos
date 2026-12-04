@@ -3,7 +3,7 @@
 if(window.ETOS_UNIFIED_WORKSPACE)return;window.ETOS_UNIFIED_WORKSPACE=true;
 const $=id=>document.getElementById(id),host=$('unified-workspace-frame-host'),panel=$('view-workspace');
 if(!host||!panel)return;
-const routes={monitoring:{path:'/idp-monitor.html',title:'Monitoring Awardee',pin:true,params:{mode:'admin'}},readmapAdmin:{path:'/readmap-admin.html',title:'Manajemen Ruang Awardee',pin:true},awardee:{path:'/readmap.html',title:'Ruang Awardee · READMAP'},gagasan:{path:'/gagasan.html',title:'Ruang Gagasan'},idp:{path:'/idp.html',title:'My IDP'}};
+const routes={closingCircle:{path:'/closing-circle.html',title:'Closing Circle'},monitoring:{path:'/idp-monitor.html',title:'Monitoring Awardee',pin:true,params:{mode:'admin'}},readmapAdmin:{path:'/readmap-admin.html',title:'Manajemen Ruang Awardee',pin:true},awardee:{path:'/readmap.html',title:'Ruang Awardee · READMAP'},gagasan:{path:'/gagasan.html',title:'Ruang Gagasan'},idp:{path:'/idp.html',title:'My IDP'}};
 const ready=()=>!!(state.auth&&state.session?.kind==='pin');
 let active=null,frame=null,observer=null;
 function routeFor(url){if(url.origin!==location.origin)return null;for(const [key,r] of Object.entries(routes)){if(url.pathname!==r.path)continue;if(key==='monitoring'&&url.searchParams.get('mode')!=='admin')return null;return key}return url.pathname.startsWith('/tulisan/')?'gagasan':null}
