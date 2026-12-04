@@ -20,30 +20,49 @@ const event=async()=>{const a=await db('next_move_event?id=eq.dec2026&select=rev
 const entries=()=>db('next_move_entries?select=awardee_id,joined_at,roadmap,note,sealed_at,updated_at');
 async function change(e,s){const a=await db('next_move_event?id=eq.dec2026&rev=eq.'+e.rev,'PATCH',{rev:e.rev+1,state:s});if(!a.length)fail('Data berubah. Silakan ulangi.',409)}
 function validId(v){if(!/^[0-9a-f-]{36}$/i.test(String(v)))fail('Identitas tidak valid.');return v}
-async function entry(token){if(typeof token!=='string'||!/^[a-f0-9]{64}$/.test(token))fail('Gunakan undangan pribadi dari fasilitator.',401);const a=await db('next_move_entries?token_hash=eq.'+hash(token)+'&select=awardee_id,joined_at,roadmap,letter,sealed_at');if(!a.length)fail('Undangan tidak berlaku.',401);return a[0]}
+async function entry(token){if(typeof token!=='string'||!/^[a-f0-9]{64}$/.test(token))fail('Pilih namamu terlebih dahulu.',401);const a=await db('next_move_entries?token_hash=eq.'+hash(token)+'&select=awardee_id,joined_at,roadmap,letter,sealed_at');if(!a.length)fail('Sesi nama sudah tidak berlaku. Pilih nama kembali.',401);return a[0]}
 function publicState(s){return {phase:s.phase,round:s.round,played:s.played,current:s.current,question:s.question,twist:s.twist,partner:s.partner,presented:s.presented,speaker:s.speaker,deadline:s.deadline,present:s.present}}
 const phases=['draft','lobby','game','prepare','summit','legacy','completed'];
 Deno.serve(async(req)=>{const res=null;try{
  if(req.method==='GET'&&new URL(req.url).searchParams.get('next_move_health')==='1'){await event();return reply(res,200,{success:true,data:{ready:true,active:(await roster()).length}})}
  if(req.method!=='POST')fail('Method not allowed',405);
  const payload=await req.json().catch(()=>({}));const p=payload?.params||{},a=String(p.action||'');if(JSON.stringify(p).length>16000)fail('Permintaan terlalu panjang.',413);
- const adminActions=['admin','invite','attendance','phase','draw','reveal','twist','skip','done','speaker','speakerDone','note'];
+ const adminActions=['admin','releaseName','attendance','phase','draw','reveal','twist','skip','done','speaker','speakerDone','note'];
  if(adminActions.includes(a)&&!(await verifyPin(req)))fail('Masuk dengan PIN Superadmin pada dashboard terlebih dahulu.',401);
  const e=await event(),s=e.state;
  if(a==='admin'){return reply(res,200,{success:true,data:{state:s,roster:await roster(),entries:await entries()}})}
- if(a==='invite'){
-   const id=validId(p.id);if(!(await roster()).some(x=>x.id===id))fail('Etoser tidak aktif.',404);
-   const token=crypto.randomBytes(32).toString('hex'),old=await db('next_move_entries?awardee_id=eq.'+id+'&select=awardee_id');
-   if(old.length)await db('next_move_entries?awardee_id=eq.'+id,'PATCH',{token_hash:hash(token)});
-   else await db('next_move_entries','POST',{awardee_id:id,token_hash:hash(token)});
+ if(a==='names'){
+   const [people,registered]=await Promise.all([roster(),entries()]);
+   const names=people.filter(x=>['draft','lobby'].includes(s.phase)||s.present.includes(x.id)).map(x=>({id:x.id,name:x.name,angkatan:x.angkatan,joined:!!registered.find(y=>y.awardee_id===x.id)?.joined_at}));
+   return reply(res,200,{success:true,data:{names,phase:s.phase}});
+ }
+ if(a==='claim'){
+   const id=validId(p.id);
+   if(s.phase==='completed')fail('Kegiatan telah selesai. Gunakan perangkat yang dipakai sebelumnya.',403);
+   if(!(await roster()).some(x=>x.id===id)||(!['draft','lobby'].includes(s.phase)&&!s.present.includes(id)))fail('Nama tidak tersedia untuk kegiatan.',404);
+   const old=await db('next_move_entries?awardee_id=eq.'+id+'&select=awardee_id,joined_at,roadmap,sealed_at');
+   if(old[0]?.joined_at||old[0]?.sealed_at||Object.values(old[0]?.roadmap||{}).some(v=>String(v||'').trim()))fail('Nama ini sudah dipilih. Jika keliru, minta peserta tersebut mengganti nama atau hubungi fasilitator.',409);
+   const token=crypto.randomBytes(32).toString('hex'),patch={token_hash:hash(token),joined_at:new Date().toISOString()};
+   if(old.length){const rows=await db('next_move_entries?awardee_id=eq.'+id+'&joined_at=is.null&sealed_at=is.null','PATCH',patch);if(!rows.length)fail('Nama baru saja dipilih peserta lain.',409)}
+   else await db('next_move_entries','POST',{awardee_id:id,...patch});
    return reply(res,200,{success:true,data:{token}});
+ }
+ if(a==='release'||a==='releaseName'){
+   const me=a==='release'?await entry(p.token):null,id=me?.awardee_id||validId(p.id);
+   const rows=await db('next_move_entries?awardee_id=eq.'+id+'&select=awardee_id,roadmap,sealed_at');
+   const x=rows[0];if(!x)return reply(res,200,{success:true,data:{released:true}});
+   if(x.sealed_at||Object.values(x.roadmap||{}).some(v=>String(v||'').trim()))fail('Nama sudah memiliki hasil refleksi. Data tidak dilepas otomatis untuk melindungi isinya.',409);
+   const q='next_move_entries?awardee_id=eq.'+id+(me?'&token_hash=eq.'+hash(p.token):'')+'&sealed_at=is.null';
+   const changed=await db(q,'PATCH',{token_hash:hash(crypto.randomBytes(32).toString('hex')),joined_at:null});
+   if(!changed.length)fail('Sesi sudah berubah.',409);
+   return reply(res,200,{success:true,data:{released:true}});
  }
  if(a==='attendance'){
    if(!['draft','lobby'].includes(s.phase))fail('Kehadiran hanya diatur sebelum permainan.');
    const ids=await roster();s.present=[...new Set(Array.isArray(p.ids)?p.ids:[])].filter(id=>ids.some(x=>x.id===id));
  }else if(a==='phase'){
    const next=String(p.phase);if(!phases.includes(next)||phases.indexOf(next)!==phases.indexOf(s.phase)+1)fail('Urutan tahap tidak valid.');
-   if(next==='game'&&!s.present.length)fail('Tentukan peserta yang hadir.');
+   if(next==='game'&&!s.present.length){const active=await roster(),joined=await entries();s.present=active.filter(x=>joined.some(y=>y.awardee_id===x.id&&y.joined_at)).map(x=>x.id);if(!s.present.length)fail('Tentukan peserta yang hadir atau tunggu Etoser bergabung.');}
    if(next==='prepare'&&(s.current||s.played.length!==s.present.length))fail('Selesaikan seluruh giliran sharing dahulu.');
    if(next==='legacy'&&(s.speaker||s.presented.length!==s.present.length))fail('Selesaikan seluruh giliran presentasi dahulu.');
    s.phase=next;s.deadline=null;
@@ -70,22 +89,21 @@ Deno.serve(async(req)=>{const res=null;try{
  }else if(a==='speakerDone'){
    if(s.phase!=='summit'||!s.speaker)fail('Tidak ada presentasi aktif.');s.presented.push(s.speaker);s.speaker=null;s.deadline=null;
  }else if(a==='note'){
-   const id=validId(p.id);if(!s.present.includes(id))fail('Peserta tidak terdaftar.');const changed=await db('next_move_entries?awardee_id=eq.'+id,'PATCH',{note:String(p.note||'').slice(0,3000)});if(!changed.length)fail('Buat undangan peserta dahulu.');return reply(res,200,{success:true,data:{saved:true}});
+   const id=validId(p.id);if(!s.present.includes(id))fail('Peserta tidak terdaftar.');const changed=await db('next_move_entries?awardee_id=eq.'+id,'PATCH',{note:String(p.note||'').slice(0,3000)});if(!changed.length)fail('Peserta belum bergabung melalui pilihan nama.');return reply(res,200,{success:true,data:{saved:true}});
  }else if(['join','poll','save','seal'].includes(a)){
    const me=await entry(p.token),id=me.awardee_id;
-   if(s.phase==='draft')fail('Kegiatan belum dibuka.',403);
-   if(!s.present.includes(id))fail('Hubungi fasilitator untuk konfirmasi kehadiran.',403);
-   if(a==='join'&&!me.joined_at){await db('next_move_entries?awardee_id=eq.'+id,'PATCH',{joined_at:new Date().toISOString()})}
+   if(!['draft','lobby'].includes(s.phase)&&!s.present.includes(id))fail('Hubungi fasilitator untuk konfirmasi kehadiran.',403);
+   if(a==='join'&&!me.joined_at){fail('Pilih namamu kembali.',401)}
    if(a==='save'){
      if(!['prepare','summit'].includes(s.phase))fail('Sesi pengisian belum dibuka atau sudah selesai.');
-     const keys=['growth','discovery','direction','move','impact'];const road=Object.fromEntries(keys.map(k=>[k,String(p.roadmap?.[k]||'').slice(0,1800)]));await db('next_move_entries?awardee_id=eq.'+id,'PATCH',{roadmap:road,updated_at:new Date().toISOString()});me.roadmap=road;
+     const keys=['growth','discovery','direction','move','impact'];const road=Object.fromEntries(keys.map(k=>[k,String(p.roadmap?.[k]||'').slice(0,1800)]));const saved=await db('next_move_entries?awardee_id=eq.'+id+'&token_hash=eq.'+hash(p.token),'PATCH',{roadmap:road,updated_at:new Date().toISOString()});if(!saved.length)fail('Sesi nama berubah.',409);me.roadmap=road;
    }
    if(a==='seal'){
      if(s.phase!=='legacy'||me.sealed_at)fail('Surat belum dapat disegel atau sudah disegel.');
      const letter=String(p.letter||'').trim();if(!letter||letter.length>5000)fail('Surat tidak valid.');
-     const saved=await db('next_move_entries?awardee_id=eq.'+id+'&sealed_at=is.null','PATCH',{letter,sealed_at:new Date().toISOString()});if(!saved.length)fail('Surat sudah disegel.',409);me.sealed_at=saved[0].sealed_at;me.letter=letter;
+     const saved=await db('next_move_entries?awardee_id=eq.'+id+'&token_hash=eq.'+hash(p.token)+'&sealed_at=is.null','PATCH',{letter,sealed_at:new Date().toISOString()});if(!saved.length)fail('Surat sudah disegel.',409);me.sealed_at=saved[0].sealed_at;me.letter=letter;
    }
-   const names=(await roster()).filter(x=>s.present.includes(x.id));return reply(res,200,{success:true,data:{state:publicState(s),names,me:{id,roadmap:me.roadmap,sealed:!!me.sealed_at,letter:Date.now()>=Date.parse('2027-06-01T00:00:00+08:00')?me.letter:null}}});
+   const names=(await roster()).filter(x=>['draft','lobby'].includes(s.phase)||s.present.includes(x.id));return reply(res,200,{success:true,data:{state:publicState(s),names,me:{id,roadmap:me.roadmap,sealed:!!me.sealed_at,letter:Date.now()>=Date.parse('2027-06-01T00:00:00+08:00')?me.letter:null}}});
  }else fail('Aksi tidak dikenal.',404);
  await change(e,s);return reply(res,200,{success:true,data:publicState(s)});
 }catch(e){return reply(res,e.status||500,{success:false,error:e.status?e.message:'Layanan kegiatan mengalami kendala.'})}});
