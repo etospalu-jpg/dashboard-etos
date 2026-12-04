@@ -52,7 +52,7 @@ Deno.serve(async(req)=>{const res=null;try{
    const rows=await db('next_move_entries?awardee_id=eq.'+id+'&select=awardee_id,roadmap,sealed_at');
    const x=rows[0];if(!x)return reply(res,200,{success:true,data:{released:true}});
    if(x.sealed_at||Object.values(x.roadmap||{}).some(v=>String(v||'').trim()))fail('Nama sudah memiliki hasil refleksi. Data tidak dilepas otomatis untuk melindungi isinya.',409);
-   const q='next_move_entries?awardee_id=eq.'+id+(me?'&token_hash=eq.'+hash(p.token):'')+'&sealed_at=is.null';
+   const q='next_move_entries?awardee_id=eq.'+id+(me?'&token_hash=eq.'+hash(p.token):'')+'&sealed_at=is.null&roadmap=eq.'+encodeURIComponent(JSON.stringify(x.roadmap||{}));
    const changed=await db(q,'PATCH',{token_hash:hash(crypto.randomBytes(32).toString('hex')),joined_at:null});
    if(!changed.length)fail('Sesi sudah berubah.',409);
    return reply(res,200,{success:true,data:{released:true}});
