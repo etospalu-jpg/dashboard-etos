@@ -16,6 +16,7 @@ async function entry(token){if(typeof token!=='string'||!/^[a-f0-9]{64}$/.test(t
 function publicState(s){return {phase:s.phase,round:s.round,played:s.played,current:s.current,question:s.question,twist:s.twist,partner:s.partner,presented:s.presented,speaker:s.speaker,deadline:s.deadline,present:s.present}}
 const phases=['draft','lobby','game','prepare','summit','legacy','completed'];
 module.exports=async(req,res)=>{try{
+ if(req.method==='GET'&&String(req.query?.next_move_health)==='1'){await event();return reply(res,200,{success:true,data:{ready:true,active:(await roster()).length}})}
  if(req.method!=='POST')fail('Method not allowed',405);
  if(!session.originAllowed(req))fail('Asal permintaan ditolak.',403);
  const p=req.body?.params||{},a=String(p.action||'');if(JSON.stringify(p).length>16000)fail('Permintaan terlalu panjang.',413);
@@ -62,7 +63,7 @@ module.exports=async(req,res)=>{try{
  }else if(a==='speakerDone'){
    if(s.phase!=='summit'||!s.speaker)fail('Tidak ada presentasi aktif.');s.presented.push(s.speaker);s.speaker=null;s.deadline=null;
  }else if(a==='note'){
-   const id=validId(p.id);if(!s.present.includes(id))fail('Peserta tidak terdaftar.');await db('next_move_entries?awardee_id=eq.'+id,'PATCH',{note:String(p.note||'').slice(0,3000)});return reply(res,200,{success:true,data:{saved:true}});
+   const id=validId(p.id);if(!s.present.includes(id))fail('Peserta tidak terdaftar.');const changed=await db('next_move_entries?awardee_id=eq.'+id,'PATCH',{note:String(p.note||'').slice(0,3000)});if(!changed.length)fail('Buat undangan peserta dahulu.');return reply(res,200,{success:true,data:{saved:true}});
  }else if(['join','poll','save','seal'].includes(a)){
    const me=await entry(p.token),id=me.awardee_id;
    if(s.phase==='draft')fail('Kegiatan belum dibuka.',403);
