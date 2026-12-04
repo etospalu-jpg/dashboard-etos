@@ -1,84 +1,23 @@
 'use strict';
-const crypto=require('node:crypto'), session=require('./server-session');
-const BANK=[["Kalau semester ini dijadikan film, apa judulnya dan adegan apa yang tidak boleh dihilangkan?","Jika dirimu sebelum menjadi Etoser bertemu dengan dirimu hari ini, hal apa yang paling membuatnya terkejut?","Apa kejadian yang awalnya kamu anggap sebagai kesialan, tetapi ternyata membawa kebaikan?","Kalau boleh memberikan penghargaan kepada dirimu sendiri atas sesuatu yang tidak diketahui orang lain, penghargaan apa itu?","Apa pengalaman yang membuatmu berpikir bahwa kehidupan mahasiswa tidak seperti yang kubayangkan?","Jika seluruh kenangan semester ini akan terhapus kecuali satu, kenangan mana yang ingin kamu pertahankan?","Apa kejadian paling lucu selama menjadi Etoser yang ternyata menyimpan sebuah pelajaran?","Kalau perjalananmu semester ini memiliki satu plot twist, apa yang terjadi?"],["Apa kemampuan yang sebenarnya kamu miliki, tetapi belum cukup berani kamu tunjukkan?","Jika seluruh prestasi dan pencapaianmu dihilangkan, kualitas apa dalam dirimu yang tetap kamu hargai?","Apa hal yang dahulu sangat penting bagimu, tetapi sekarang tidak lagi menjadi prioritas? Mengapa?","Pernahkah kamu merasa sangat sibuk, tetapi sebenarnya tidak sedang menuju ke mana-mana? Apa yang kamu pelajari?","Apa nasihat yang mudah kamu berikan kepada orang lain, tetapi sulit kamu terapkan pada dirimu sendiri?","Dalam situasi seperti apa kamu merasa menjadi versi terbaik dari dirimu?","Apa satu hal tentang dirimu yang baru kamu pahami semester ini?","Jika rasa takut gagal tidak lagi menghalangimu, kemampuan atau kesempatan apa yang ingin kamu eksplorasi?"],["Apa kebaikan kecil dari seorang Etoser yang mungkin sudah dilupakannya, tetapi masih kamu ingat sampai sekarang?","Jika setiap Etoser memiliki satu kekuatan unik, kekuatan kolektif seperti apa yang bisa kita bangun bersama?","Apa hal berharga yang kamu pelajari dari seseorang yang kepribadiannya sangat berbeda denganmu?","Jika diberikan kesempatan membuat satu proyek bersama seluruh Etoser, persoalan apa yang ingin kalian selesaikan?","Pengalaman pembinaan apa yang menurutmu perlu dialami juga oleh Etoser generasi berikutnya?","Apa bentuk dukungan sederhana yang paling berarti ketika kamu sedang menghadapi kesulitan?","Bayangkan sepuluh tahun lagi kita berkumpul kembali. Cerita keberhasilan bersama seperti apa yang ingin kamu dengar?","Apa satu tradisi baik yang ingin kamu bangun dan wariskan di Etos ID Palu?"],["Kamu memiliki pilihan menjadi sangat berhasil dalam bidang yang tidak kamu sukai atau memulai dari nol dalam bidang yang kamu cintai. Apa pilihanmu?","Jika tidak ada sertifikat, penghargaan, atau pengakuan, hal baik apa yang tetap ingin kamu kerjakan?","Jika beasiswa ini berakhir besok, bekal apa yang membuatmu percaya diri melanjutkan perjalanan?","Kamu diberi kesempatan melihat masa depanmu atau memperbaiki satu keputusan masa lalu. Mana yang kamu pilih?","Jika harus memilih antara menjadi orang yang dikagumi atau orang yang dibutuhkan, mana yang kamu pilih? Mengapa?","Apa impian yang benar-benar berasal dari dirimu, bukan dari ekspektasi orang lain?","Jika enam bulan mendatang hanya boleh digunakan untuk memperjuangkan satu perubahan besar dalam dirimu, apa yang kamu pilih?","Apa perbedaan antara menjadi manusia yang berhasil dan menjadi manusia yang berarti?"]];
-const TWISTS=['DEEPER LEVEL — Mengapa pengalaman atau pilihan itu berarti bagimu?','DOUBLE QUEST — Undi satu teman untuk memberikan perspektif lain.','CHAIN REACTION — Teman yang memiliki pengalaman serupa boleh melanjutkan cerita.','GOLDEN QUESTION — Buka tanggapan untuk seluruh lingkaran selama satu menit.','PLOT TWIST — Jika situasinya berubah, apakah jawabanmu tetap sama?'];
-const hash=t=>crypto.createHash('sha256').update(t).digest('hex');
-const choose=a=>a[crypto.randomInt(a.length)];
-const fail=(m,s=400)=>{throw Object.assign(Error(m),{status:s})};
-function reply(res,s,d){res.status(s).setHeader('Content-Type','application/json');res.setHeader('Cache-Control','no-store');res.end(JSON.stringify(d))}
-async function db(path,method='GET',body){const k=session.secret();if(!['legacy','secret'].includes(session.kind(k)))fail('Kredensial database belum tersedia.',503);const headers={apikey:k,'Content-Type':'application/json',Prefer:'return=representation'};if(session.kind(k)==='legacy')headers.Authorization='Bearer '+k;const r=await session.directFetch(session.PROJECT_URL+'/rest/v1/'+path,{method,headers,body:body===undefined?undefined:JSON.stringify(body)});if(!r.ok)fail('Database kegiatan tidak dapat diakses.',502);return r.json()}
-const roster=()=>db('awardees?status=eq.Aktif&select=id,name,angkatan&order=name.asc');
-const event=async()=>{const a=await db('next_move_event?id=eq.dec2026&select=rev,state');if(!a.length)fail('Kegiatan belum tersedia.',503);return a[0]};
-const entries=()=>db('next_move_entries?select=awardee_id,joined_at,roadmap,note,sealed_at,updated_at');
-async function change(e,s){const a=await db('next_move_event?id=eq.dec2026&rev=eq.'+e.rev,'PATCH',{rev:e.rev+1,state:s});if(!a.length)fail('Data berubah. Silakan ulangi.',409)}
-function validId(v){if(!/^[0-9a-f-]{36}$/i.test(String(v)))fail('Identitas tidak valid.');return v}
-async function entry(token){if(typeof token!=='string'||!/^[a-f0-9]{64}$/.test(token))fail('Gunakan undangan pribadi dari fasilitator.',401);const a=await db('next_move_entries?token_hash=eq.'+hash(token)+'&select=awardee_id,joined_at,roadmap,letter,sealed_at');if(!a.length)fail('Undangan tidak berlaku.',401);return a[0]}
-function publicState(s){return {phase:s.phase,round:s.round,played:s.played,current:s.current,question:s.question,twist:s.twist,partner:s.partner,presented:s.presented,speaker:s.speaker,deadline:s.deadline,present:s.present}}
-const phases=['draft','lobby','game','prepare','summit','legacy','completed'];
-module.exports=async(req,res)=>{try{
- if(req.method==='GET'&&String(req.query?.next_move_health)==='1'){await event();return reply(res,200,{success:true,data:{ready:true,active:(await roster()).length}})}
- if(req.method!=='POST')fail('Method not allowed',405);
- if(!session.originAllowed(req))fail('Asal permintaan ditolak.',403);
- const p=req.body?.params||{},a=String(p.action||'');if(JSON.stringify(p).length>16000)fail('Permintaan terlalu panjang.',413);
- const admin=!!session.verify(req);const adminActions=['admin','invite','attendance','phase','draw','reveal','twist','skip','done','speaker','speakerDone','note'];
- if(adminActions.includes(a)&&!admin)fail('Masuk dengan PIN Superadmin pada dashboard terlebih dahulu.',401);
- const e=await event(),s=e.state;
- if(a==='admin'){return reply(res,200,{success:true,data:{state:s,roster:await roster(),entries:await entries()}})}
- if(a==='invite'){
-   const id=validId(p.id);if(!(await roster()).some(x=>x.id===id))fail('Etoser tidak aktif.',404);
-   const token=crypto.randomBytes(32).toString('hex'),old=await db('next_move_entries?awardee_id=eq.'+id+'&select=awardee_id');
-   if(old.length)await db('next_move_entries?awardee_id=eq.'+id,'PATCH',{token_hash:hash(token)});
-   else await db('next_move_entries','POST',{awardee_id:id,token_hash:hash(token)});
-   return reply(res,200,{success:true,data:{token}});
- }
- if(a==='attendance'){
-   if(!['draft','lobby'].includes(s.phase))fail('Kehadiran hanya diatur sebelum permainan.');
-   const ids=await roster();s.present=[...new Set(Array.isArray(p.ids)?p.ids:[])].filter(id=>ids.some(x=>x.id===id));
- }else if(a==='phase'){
-   const next=String(p.phase);if(!phases.includes(next)||phases.indexOf(next)!==phases.indexOf(s.phase)+1)fail('Urutan tahap tidak valid.');
-   if(next==='game'&&!s.present.length)fail('Tentukan peserta yang hadir.');
-   if(next==='prepare'&&(s.current||s.played.length!==s.present.length))fail('Selesaikan seluruh giliran sharing dahulu.');
-   if(next==='legacy'&&(s.speaker||s.presented.length!==s.present.length))fail('Selesaikan seluruh giliran presentasi dahulu.');
-   s.phase=next;s.deadline=null;
- }else if(a==='draw'){
-   if(s.phase!=='game'||s.current)fail('Selesaikan giliran aktif terlebih dahulu.');
-   const pool=s.present.filter(id=>!s.played.includes(id));if(!pool.length)fail('Semua peserta sudah mendapatkan giliran.');
-   s.round=Math.min(3,Math.floor(s.played.length*4/s.present.length));s.current=choose(pool);s.question=null;s.twist=null;s.partner=null;s.deadline=null;
- }else if(a==='reveal'||a==='card'||a==='skip'){
-   if(s.phase!=='game'||!s.current)fail('Belum ada giliran aktif.');
-   if(a==='card'){const me=await entry(p.token);if(me.awardee_id!==s.current)fail('Bukan giliranmu.',403);if(!Number.isInteger(p.card)||p.card<1||p.card>6)fail('Kartu tidak valid.')}
-   if(a!=='skip'&&s.question)fail('Kartu sudah dibuka.',409);
-   const pool=BANK[s.round].map((q,i)=>({q,key:s.round+':'+i})).filter(x=>!s.used.includes(x.key));
-   if(!pool.length)fail('Pertanyaan babak ini habis. Fasilitator dapat melanjutkan sharing lisan.');
-   const q=choose(pool);s.used.push(q.key);s.question=q.q;s.twist=null;s.partner=null;s.deadline=Date.now()+(s.round===0?120:180)*1000;
- }else if(a==='twist'){
-   if(s.phase!=='game'||!s.question||s.twist)fail('Kejutan tidak tersedia.');
-   s.twist=choose(TWISTS);if(s.twist.startsWith('DOUBLE')){const pool=s.present.filter(x=>x!==s.current);s.partner=pool.length?choose(pool):null}
- }else if(a==='done'){
-   if(s.phase!=='game'||!s.current)fail('Tidak ada giliran.');
-   s.history.push({id:s.current,round:s.round,question:s.question,twist:s.twist});s.played.push(s.current);s.current=null;s.question=null;s.twist=null;s.partner=null;s.deadline=null;
- }else if(a==='speaker'){
-   if(s.phase!=='summit'||s.speaker)fail('Selesaikan pembicara aktif.');
-   const pool=s.present.filter(x=>!s.presented.includes(x));if(!pool.length)fail('Semua sudah presentasi.');s.speaker=choose(pool);s.deadline=Date.now()+180000;
- }else if(a==='speakerDone'){
-   if(s.phase!=='summit'||!s.speaker)fail('Tidak ada presentasi aktif.');s.presented.push(s.speaker);s.speaker=null;s.deadline=null;
- }else if(a==='note'){
-   const id=validId(p.id);if(!s.present.includes(id))fail('Peserta tidak terdaftar.');const changed=await db('next_move_entries?awardee_id=eq.'+id,'PATCH',{note:String(p.note||'').slice(0,3000)});if(!changed.length)fail('Buat undangan peserta dahulu.');return reply(res,200,{success:true,data:{saved:true}});
- }else if(['join','poll','save','seal'].includes(a)){
-   const me=await entry(p.token),id=me.awardee_id;
-   if(s.phase==='draft')fail('Kegiatan belum dibuka.',403);
-   if(!s.present.includes(id))fail('Hubungi fasilitator untuk konfirmasi kehadiran.',403);
-   if(a==='join'&&!me.joined_at){await db('next_move_entries?awardee_id=eq.'+id,'PATCH',{joined_at:new Date().toISOString()})}
-   if(a==='save'){
-     if(!['prepare','summit'].includes(s.phase))fail('Sesi pengisian belum dibuka atau sudah selesai.');
-     const keys=['growth','discovery','direction','move','impact'];const road=Object.fromEntries(keys.map(k=>[k,String(p.roadmap?.[k]||'').slice(0,1800)]));await db('next_move_entries?awardee_id=eq.'+id,'PATCH',{roadmap:road,updated_at:new Date().toISOString()});me.roadmap=road;
-   }
-   if(a==='seal'){
-     if(s.phase!=='legacy'||me.sealed_at)fail('Surat belum dapat disegel atau sudah disegel.');
-     const letter=String(p.letter||'').trim();if(!letter||letter.length>5000)fail('Surat tidak valid.');
-     const saved=await db('next_move_entries?awardee_id=eq.'+id+'&sealed_at=is.null','PATCH',{letter,sealed_at:new Date().toISOString()});if(!saved.length)fail('Surat sudah disegel.',409);me.sealed_at=saved[0].sealed_at;me.letter=letter;
-   }
-   const names=(await roster()).filter(x=>s.present.includes(x.id));return reply(res,200,{success:true,data:{state:publicState(s),names,me:{id,roadmap:me.roadmap,sealed:!!me.sealed_at,letter:Date.now()>=Date.parse('2027-06-01T00:00:00+08:00')?me.letter:null}}});
- }else fail('Aksi tidak dikenal.',404);
- await change(e,s);return reply(res,200,{success:true,data:publicState(s)});
-}catch(e){return reply(res,e.status||500,{success:false,error:e.status?e.message:'Layanan kegiatan mengalami kendala.'})}};
+const session=require('./server-session');
+module.exports=async(req,res)=>{
+ function send(status,body){res.status(status).setHeader('Content-Type','application/json');res.setHeader('Cache-Control','no-store');res.end(JSON.stringify(body))}
+ try{
+  if(!session.originAllowed(req))return send(403,{success:false,error:'Asal permintaan ditolak.'});
+  const health=req.method==='GET'&&String(req.query?.next_move_health)==='1';
+  if(!health&&req.method!=='POST')return send(405,{success:false,error:'Method not allowed'});
+  const params=req.body?.params||{};
+  if(JSON.stringify(params).length>16000)return send(413,{success:false,error:'Permintaan terlalu panjang.'});
+  const adminActions=['admin','invite','attendance','phase','draw','reveal','twist','skip','done','speaker','speakerDone','note'];
+  const headers={apikey:session.PUBLISHABLE_KEY,'Content-Type':'application/json'};
+  if(adminActions.includes(String(params.action||''))){
+   if(!session.verify(req))return send(401,{success:false,error:'Masuk dengan PIN Superadmin pada dashboard terlebih dahulu.'});
+   const cookie=String(req.headers?.cookie||'').split(';').map(x=>x.trim()).find(x=>x.startsWith('etos_session='));
+   if(!cookie)return send(401,{success:false,error:'Sesi Superadmin tidak tersedia.'});
+   headers['x-etos-session-cookie']=Buffer.from(cookie).toString('base64url');
+  }
+  const url=session.PROJECT_URL+'/functions/v1/next-move-event'+(health?'?next_move_health=1':'');
+  const up=await session.directFetch(url,{method:health?'GET':'POST',headers,body:health?undefined:JSON.stringify({params})});
+  const body=await up.json().catch(()=>({success:false,error:'Layanan kegiatan belum tersedia.'}));return send(up.status,body)
+ }catch(e){return send(502,{success:false,error:'Koneksi kegiatan sedang bermasalah.'})}
+};
