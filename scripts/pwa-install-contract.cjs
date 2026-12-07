@@ -19,7 +19,7 @@ assert.match(page,/rel="manifest"/);
 assert.match(page,/app-pwa\.js\?v=39\.8/);
 assert.match(page,/app-etos23-monitor\.js/);
 assert.match(page,/app-tahfidz-2026\.css\?v=39\.8/);
-assert.match(read('sw.js'),/const VERSION='39\.8'/);
+assert.match(read('sw.js'),/const VERSION='39\.9'/);
 const pwa=read('app-pwa.js');
 assert.doesNotMatch(pwa,/event\.preventDefault\s*\(/,'Native Chrome install prompt may not be intercepted');
 assert.match(pwa,/serviceWorker\.register\('\/sw\.js'/);

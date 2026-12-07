@@ -66,6 +66,34 @@ window.a360Enhance=function(data){
  if(String(data?.awardee?.angkatan||'').replace(/\.0$/,'')==='2023'){const n=document.createElement('div');n.className='card p-5 mt-4';n.innerHTML='<div class="eyebrow">Hafalan Juz 30 · Target 2027</div><div class="text-[12px] mt-2">Integrasi Murojaahku (ETOS23) ditunda. Belum ada data hafalan terverifikasi untuk ditampilkan.</div>';root.append(n)}
  const auxiliary=[['Kompetensi',data?.competencies,x=>'<b>'+e(x.competency||'Kompetensi')+'</b>'+val('Level',x.level)+val('Status verifikasi',x.verification_status)],['Portofolio',data?.portfolio?[data.portfolio]:[],x=>val('Kontribusi',x.contribution)],['Catatan Spiritual',data?.spiritual,x=>val('Periode',x.month_label)+val('Tahsin',x.tahsin_progress)+val('Tilawah',x.tilawah_achievement)],['Jaringan & Relasi',data?.networking,x=>val('Catatan',x.notes||x.purpose)],['Rekap Fasilitator',data?.monthlySummaries,x=>val('Periode',x.month_start)+val('Ringkasan',x.summary||x.notes)]];
  for(const [name,rows,renderer]of auxiliary)if(Array.isArray(rows)&&rows.length)root.append(tile(name,'Catatan internal yang sudah tersedia',{available:true,rows},renderer));
+
+ // Verified, named reflection notes from the 4 December 2026 semester closing.
+ // This drawer is already restricted to a PIN Superadmin by Awardee 360.
+ const developmentRows=Array.isArray(data?.developmentReflections)?data.developmentReflections:[];
+ const developmentCard=document.createElement('details');
+ developmentCard.className='card mt-4 a360-extra';
+ developmentCard.innerHTML='<summary class="p-5 cursor-pointer list-none"><div class="eyebrow">Privat · Hanya Superadmin</div><div class="section-title text-[16px] mt-1">Refleksi & Rencana Pengembangan</div><p class="text-[10px] text-[#70849b] mt-1">Catatan individual yang teridentifikasi · Riwayat pembinaan per periode</p></summary>';
+ const developmentBody=document.createElement('div');
+ developmentBody.className='px-5 pb-5 pt-4 border-t border-[#e5edf5]';
+ if(!developmentRows.length)developmentBody.innerHTML='<div class="empty">Belum ada catatan individual yang terverifikasi untuk profil ini. Catatan dengan atribusi belum pasti tidak ditampilkan.</div>';
+ else{
+  const itemList=document.createElement('div');itemList.className='space-y-3';
+  for(const x of developmentRows){
+   const wrap=document.createElement('article');wrap.className='card-flat p-4';
+   const renderItems=(title,items)=>{
+    if(!Array.isArray(items)||!items.length)return '';
+    return '<section class="mt-4"><div class="text-[10px] uppercase tracking-[.1em] font-extrabold text-[#637d9d]">'+e(title)+'</div><ul class="mt-2 space-y-2">'+items.map(v=>'<li class="text-[11px] leading-5 flex gap-2"><span aria-hidden="true" class="text-[#638cba]">•</span><span>'+e(v)+'</span></li>').join('')+'</ul></section>';
+   };
+   wrap.innerHTML='<div class="flex flex-wrap items-center justify-between gap-2"><b class="text-[12px]">'+e(x.event_name||'Refleksi Semester')+'</b><span class="pill pill-gray">'+e(date(x.reflection_date))+'</span></div>'+
+    '<p class="text-[10px] text-[#70849b] mt-2">'+e(x.source_label||'Laporan Refleksi')+'</p>'+
+    renderItems('Kebutuhan Pembinaan',x.needs)+renderItems('Evaluasi & Masukan',x.evaluations)+
+    renderItems('Target Pengembangan',x.targets)+(x.follow_up?'<section class="mt-4">'+val('Tindak lanjut',x.follow_up)+'</section>':'');
+   itemList.append(wrap);
+  }
+  developmentBody.append(itemList);
+ }
+ developmentCard.append(developmentBody);
+ root.append(developmentCard);
  const action=document.createElement('div');action.className='mt-4 flex flex-wrap items-center gap-3';action.innerHTML='<button type="button" class="btn btn-primary" id="a360-expand-btn">Perluas Tampilan Profil 360°</button><span class="text-[10px] text-[#70849b]">Masing-masing daftar menampilkan 5 entri pertama.</span>';root.insertBefore(action,root.firstChild);
  const categories=document.createElement('div');categories.className='flex flex-wrap gap-2 mt-3 mb-3';const allSections=[...root.querySelectorAll(':scope > details')];const group=el=>{const name=el.querySelector('summary .section-title')?.textContent||'';return /IDP/i.test(name)?'idp':/Bacaan|Buku|Pekanan|Bulanan|Video/i.test(name)?'reading':/Akademik|Prestasi|Organisasi/i.test(name)?'academic':'other'};const controls=[];for(const [key,label] of [['all','Semua'],['idp','IDP'],['reading','Bacaan & video'],['academic','Akademik'],['other','Pembinaan lain']]){const b=document.createElement('button');b.type='button';b.className='btn btn-soft';b.textContent=label;b.setAttribute('aria-pressed',String(key==='all'));b.addEventListener('click',()=>{allSections.forEach(el=>el.hidden=key!=='all'&&group(el)!==key);controls.forEach(x=>{x.button.setAttribute('aria-pressed',String(x.key===key));x.button.classList.toggle('btn-primary',x.key===key);x.button.classList.toggle('btn-soft',x.key!==key)})});controls.push({key,button:b});categories.append(b)}action.after(categories);
  action.querySelector('button').addEventListener('click',ev=>{const on=document.getElementById('awardee-drawer').classList.toggle('a360-expanded');ev.currentTarget.textContent=on?'Tampilan Ringkas':'Perluas Tampilan Profil 360°'});

@@ -144,6 +144,13 @@ module.exports=async function handler(req,res){
       try{return[key,{available:true,rows:await q('/rest/v1/'+path+'&awardee_id=eq.'+encodeURIComponent(id),c)}]}
       catch(error){console.warn('[Awardee360 source]',key,error?.status||'unavailable');return[key,{available:false,rows:[]}]}
     }));
+    // Private reflection notes are fetched only after a verified PIN Superadmin session.
+    // No public API or client-side Supabase table access is provided.
+    const developmentReflections=await q(
+      '/rest/v1/awardee_development_reflections?awardee_id=eq.'+encodeURIComponent(id)+
+      '&select=reflection_date,event_name,needs,evaluations,targets,follow_up,source_label,attribution_status&attribution_status=eq.verified&order=reflection_date.desc',
+      c
+    );
     const learning=Object.fromEntries(values);
     const response={
       awardee:a,
@@ -158,6 +165,7 @@ module.exports=async function handler(req,res){
       analyses:analyses||[],
       competencies:competencies||[],
       reflections:reflections||[],
+      developmentReflections,
       networking:networking||[],
       spiritual:spiritual||[],
       journal:journal||[],
