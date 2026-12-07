@@ -43,4 +43,42 @@ async function loadAttendance(force=false){
 async function openAttendanceEntry(){const opts=await api('getAbsensiEntryOptions',{},true);state.attendanceOptions=opts;document.getElementById('attendance-form-period').innerHTML=(opts.periods||[]).map(x=>`<option value="${esc(x.id)}">${esc(x.nama||x.name||x.id)}</option>`).join('');document.getElementById('attendance-form-target').innerHTML='<option>Umum</option>'+(opts.cohorts||[]).map(x=>`<option>${esc(x)}</option>`).join('');document.getElementById('attendance-form-date').value=new Date().toISOString().slice(0,10);document.getElementById('attendance-entry-list').innerHTML=(opts.awardees||[]).map(x=>`<div class="px-4 py-3 flex items-center gap-3"><div class="flex-1"><div class="text-[12px] font-bold">${esc(x.nama)}</div><div class="text-[10px] text-[#71849b] mt-1">${esc(x.angkatan||'')}</div></div><select class="input select !w-[120px] attendance-status" data-id="${esc(x.id)}"><option value="">—</option><option>Hadir</option><option>Izin</option><option>Sakit</option><option>Alpa</option></select></div>`).join('');openModal('attendance-modal')}
 async function saveAttendance(e){e.preventDefault();const statuses={};document.querySelectorAll('.attendance-status').forEach(s=>{if(s.value)statuses[s.dataset.id]=s.value});const payload={periodeId:document.getElementById('attendance-form-period').value,namaKegiatan:document.getElementById('attendance-form-agenda').value,tanggal:document.getElementById('attendance-form-date').value,targetAngkatan:document.getElementById('attendance-form-target').value,statuses};try{showLoader(true);const r=await etosAPI.call('saveAbsensiEntry',payload);if(r.success===false)throw new Error(r.error);closeModal('attendance-modal');state.cache={};toast('Absensi berhasil disimpan.');loadAttendance(true)}catch(err){toast(err.message,'error')}finally{showLoader(false)}}
 
-async function loadCoaching(force=false){const [co,dir]=await Promise.all([api('getCoachingList',null,force),state.directory.length?state.directory:api('getAwardeeList')]);state.directory=Array.isArray(dir)?dir:(dir?.items||state.directory);state.activeAwardees=state.directory.filter(x=>String(x.status||'').toLowerCase()!=='lulus');const rows=Array.isArray(co)?co:(co?.items||[]);document.getElementById('coaching-body').innerHTML=rows.length?rows.map(x=>`<tr><td class="font-semibold">${esc(x.nama||'—')}</td><td><span class="pill pill-gray">${esc(x.fasilitator||'Belum ditetapkan')}</span></td><td>${esc(x.tgl||'—')}</td><td>${esc(x.topik||'—')}</td><td>${esc(x.solusi||'—')}</td></tr>`).join(''):'<tr><td colspan="5" class="empty">Belum ada catatan coaching substantif.</td></tr>';lucide.createIcons()}
+// Full coaching narratives stay in memory and are displayed on demand only.
+let coachingDetailRows=[];
+function coachingPreview(value,max=110){
+ const clean=String(value??'').replace(/\s+/g,' ').trim();
+ if(!clean)return 'Belum dicatat';
+ return clean.length>max?clean.slice(0,max).replace(/\s+\S*$/,'')+'…':clean;
+}
+function openCoachingDetail(index){
+ const row=coachingDetailRows[Number(index)],modal=document.getElementById('coaching-detail-modal');
+ if(!row||!modal)return;
+ const put=(id,value)=>{const el=document.getElementById(id);if(el)el.textContent=String(value??'—').trim()||'—'};
+ put('coaching-detail-name',row.nama||'Awardee');
+ put('coaching-detail-facilitator',row.fasilitator||'Belum ditetapkan');
+ put('coaching-detail-date',row.tgl||'—');
+ put('coaching-detail-topic',row.topik||'Belum dicatat');
+ put('coaching-detail-solution',row.solusi||'Belum dicatat');
+ const follow=String(row.rtl||row.follow_up_plan||'').trim();
+ document.getElementById('coaching-detail-followup-section').hidden=!follow;
+ put('coaching-detail-followup',follow);
+ openModal('coaching-detail-modal');
+ modal.querySelector('.coaching-detail-close')?.focus();
+}
+document.addEventListener('keydown',event=>{if(event.key==='Escape'&&document.getElementById('coaching-detail-modal')?.classList.contains('open')){closeModal('coaching-detail-modal');event.stopPropagation()}});
+async function loadCoaching(force=false){
+ const [co,dir]=await Promise.all([api('getCoachingList',null,force),state.directory.length?state.directory:api('getAwardeeList')]);
+ state.directory=Array.isArray(dir)?dir:(dir?.items||state.directory);
+ state.activeAwardees=state.directory.filter(x=>String(x.status||'').toLowerCase()!=='lulus');
+ const rows=Array.isArray(co)?co:(co?.items||[]);
+ coachingDetailRows=rows;
+ const host=document.getElementById('coaching-body');if(!host)return;
+ host.innerHTML=rows.length?rows.map((x,i)=>`<tr class="coaching-compact-row">
+  <td data-label="Awardee"><strong class="coaching-person">${esc(x.nama||'—')}</strong></td>
+  <td data-label="Fasilitator"><span class="coaching-facilitator">${esc(x.fasilitator||'Belum ditetapkan')}</span></td>
+  <td data-label="Tanggal"><span class="coaching-date">${esc(x.tgl||'—')}</span></td>
+  <td data-label="Ringkasan"><span class="coaching-summary">${esc(coachingPreview(x.topik))}</span></td>
+  <td data-label="Aksi"><button type="button" class="coaching-open-detail" onclick="openCoachingDetail(${i})" aria-label="Lihat detail coaching ${esc(x.nama||'Awardee')}">Lihat detail <span aria-hidden="true">↗</span></button></td>
+ </tr>`).join(''):'<tr><td colspan="5" class="empty">Belum ada catatan coaching substantif.</td></tr>';
+ window.lucide?.createIcons?.();
+}
