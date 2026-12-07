@@ -1,4 +1,4 @@
-const VERSION='39.8';
+const VERSION='39.9';
 const STATIC_CACHE='etos-pwa-static-'+VERSION;
 const RUNTIME_CACHE='etos-pwa-runtime-'+VERSION;
 const CORE=[
