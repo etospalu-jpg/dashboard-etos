@@ -46,9 +46,9 @@ async function saveAttendance(e){e.preventDefault();const statuses={};document.q
 // Full coaching narratives stay in memory and are displayed on demand only.
 let coachingDetailRows=[];
 function coachingPreview(value,max=110){
- const clean=String(value??'').replace(/\\s+/g,' ').trim();
+ const clean=String(value??'').replace(/\s+/g,' ').trim();
  if(!clean)return 'Belum dicatat';
- return clean.length>max?clean.slice(0,max).replace(/\\s+\\S*$/,'')+'…':clean;
+ return clean.length>max?clean.slice(0,max).replace(/\s+\S*$/,'')+'…':clean;
 }
 function openCoachingDetail(index){
  const row=coachingDetailRows[Number(index)],modal=document.getElementById('coaching-detail-modal');
@@ -65,6 +65,7 @@ function openCoachingDetail(index){
  openModal('coaching-detail-modal');
  modal.querySelector('.coaching-detail-close')?.focus();
 }
+document.addEventListener('keydown',event=>{if(event.key==='Escape'&&document.getElementById('coaching-detail-modal')?.classList.contains('open')){closeModal('coaching-detail-modal');event.stopPropagation()}});
 async function loadCoaching(force=false){
  const [co,dir]=await Promise.all([api('getCoachingList',null,force),state.directory.length?state.directory:api('getAwardeeList')]);
  state.directory=Array.isArray(dir)?dir:(dir?.items||state.directory);
