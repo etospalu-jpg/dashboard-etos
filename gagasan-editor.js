@@ -17,8 +17,7 @@ class EtosImage extends BlockEmbed{
  static value(node){return Rich.imageValue({path:node.dataset.path,alt:node.dataset.alt,caption:node.dataset.caption,align:node.dataset.align,width:Number(node.dataset.width)})}
 }
 EtosImage.blotName='etosImage';EtosImage.tagName='figure';EtosImage.className='etos-inline-image';Quill.register(EtosImage);
-const quill=new Quill('#article-body',{theme:'snow',placeholder:'Ada banyak hal yang layak ditulis. Mulailah dari satu kalimat…',modules:{toolbar:{container:'#rich-toolbar',handlers:{image:()=>chooseInline(false)}},history:{delay:700,maxStack:100,userOnly:true}},formats:['header','bold','italic','underline','list','blockquote','link','align','etosImage']});
-quill.getModule('toolbar').addHandler('undo',()=>quill.history.undo());quill.getModule('toolbar').addHandler('redo',()=>quill.history.redo());
+const quill=new Quill('#article-body',{theme:'snow',placeholder:'Ada banyak hal yang layak ditulis. Mulailah dari satu kalimat…',modules:{toolbar:{container:'#rich-toolbar',handlers:{image:()=>chooseInline(false),undo:()=>quill.history.undo(),redo:()=>quill.history.redo()}},history:{delay:700,maxStack:100,userOnly:true}},formats:['header','bold','italic','underline','list','blockquote','link','align','etosImage']});
 const key=()=>('etos-gagasan-draft-'+(s.user?.id||'guest')),bodyValue=()=>Rich.encode(quill.getContents());
 function count(){const n=Rich.plain(quill.getContents()).split(/\s+/).filter(Boolean).length;$('word-count').textContent=n.toLocaleString('id-ID')+' kata';$('read-time').value=Math.max(1,Math.ceil(n/200))+' menit'}
 function localSave(){if(s.editing||!s.member)return;try{localStorage.setItem(key(),JSON.stringify({title:$('article-title').value,body:bodyValue(),category:$('article-category').value}))}catch(_){}}
@@ -49,6 +48,7 @@ async function importDocument(file){
  let text='';if(extension==='docx'){if(!window.mammoth?.extractRawText)throw Error('Pembaca Word belum termuat. Coba salin isi tulisan atau muat ulang.');text=(await window.mammoth.extractRawText({arrayBuffer:await file.arrayBuffer()})).value||''}else text=await file.text();text=text.replace(/\r\n/g,'\n').trim();if(!text||text.length>50000)throw Error('Isi dokumen kosong atau melebihi 50.000 karakter.');quill.setContents(Rich.markdownToDelta(text),'user');if(!$('article-title').value.trim())$('article-title').value=name.replace(/\.(docx|txt|md)$/i,'').replace(/[-_]+/g,' ').slice(0,180);changed();G.notice('Isi dokumen berhasil dimuat. Periksa hasilnya sebelum terbit.');
 }
 function uploadStatus(message,problem=false){const box=$('inline-upload-status');box.hidden=!message;box.textContent=message||'';box.classList.toggle('error',problem)}
+function changed(){count();clearTimeout(draftTimer);draftTimer=setTimeout(localSave,600)}
 function chooseInline(replacing){if(Rich.paths(bodyValue()).length>=20)return G.notice('Maksimal 20 foto dokumentasi dalam satu tulisan.',true);replaceImage=!!replacing;$('inline-image-input').value='';$('inline-image-input').click()}
 async function receiveInline(file){
  if(!file)return;const range=lastRange||{index:Math.max(0,quill.getLength()-1),length:0};uploadStatus('Mengompresi dan mengunggah foto…');quill.disable();
