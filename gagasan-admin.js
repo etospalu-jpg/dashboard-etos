@@ -1,7 +1,7 @@
 /* Superadmin writing reports & lightweight editorial controls.
    Authenticated exclusively through existing secure Superadmin session cookie. */
 (()=>{'use strict';
-const $=id=>document.getElementById(id),esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;','\'':'&#39;'}[c]));
+const $=id=>document.getElementById(id),esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;','\'':'&#39;'}[c])),Rich=window.GGRichText;
 const BASE='https://dashboard.etosidpalu.com/tulisan/',SB='https://weklmapqizeldfdalbgs.supabase.co';
 const categories=['Opini','Esai','Resensi Buku','Refleksi','Gagasan & Inovasi','Artikel Ilmiah Populer'];
 let all={awardees:[],articles:[]},busy=false;
@@ -27,13 +27,14 @@ function authors(){
 function cover(a){return a.cover_path?SB+'/storage/v1/object/public/gagasan-covers/'+a.cover_path:''}
 function articleCard(a){
  const canShare=a.status==='published'&&a.share_enabled;
+ const bodyEditor=Rich.isRich(a.body)?'<div style="font-size:11px;color:#496985;margin-bottom:7px">Isi menggunakan editor kaya. Format dan foto dipertahankan; penyuntingan isi dilakukan dari akun penulis.</div><div class="reader-body" style="background:#f7f9fc;border:1px solid #dbe5ef;border-radius:10px;padding:16px;max-height:360px;overflow:auto">'+Rich.render(a.body,{mediaBase:SB+'/storage/v1/object/public/gagasan-covers'})+'</div><textarea data-field="body" hidden>'+esc(a.body||'')+'</textarea>':'<label>Isi tulisan<textarea rows="8" data-field="body" maxlength="50000">'+esc(a.body||'')+'</textarea></label>';
  return '<article class="item" data-gagasan-card="'+esc(a.id)+'"><details><summary style="cursor:pointer"><strong>'+esc(a.title||'Tanpa judul')+'</strong><small>'+esc(a.author_name)+' · '+esc(a.category)+' · '+(canShare?'Terbit':a.status==='draft'?'Draf':'Disembunyikan')+'</small></summary>'+
  '<div class="admin-service-edit" style="padding-top:15px;display:grid;gap:12px">'+
  (cover(a)?'<a href="'+esc(cover(a))+'" target="_blank" rel="noopener noreferrer"><img loading="lazy" width="190" style="max-width:100%;border-radius:9px" src="'+esc(cover(a))+'" alt="Sampul tulisan"></a>':'')+
  '<label>Judul tulisan<input data-field="title" value="'+esc(a.title)+'" maxlength="180"></label>'+
  '<label>Kategori<select data-field="category">'+categories.map(c=>'<option '+(a.category===c?'selected':'')+'>'+esc(c)+'</option>').join('')+'</select></label>'+
  '<p style="font-size:11px;color:#6a8199">Ringkasan dan preview WhatsApp dibuat otomatis dari isi tulisan.</p>'+
- '<label>Isi tulisan<textarea rows="8" data-field="body" maxlength="50000">'+esc(a.body||'')+'</textarea></label>'+
+ bodyEditor+
  '<label>Ganti sampul (opsional, JPEG/PNG/WebP)<input data-field="cover" type="file" accept="image/jpeg,image/png,image/webp"></label>'+
  '<label>Status<select data-field="status"><option value="published" '+(a.status==='published'?'selected':'')+'>Terbit</option><option value="hidden" '+(a.status==='hidden'?'selected':'')+'>Disembunyikan</option><option value="draft" '+(a.status==='draft'?'selected':'')+'>Draf</option></select></label>'+
  '<div style="display:flex;gap:10px;flex-wrap:wrap"><button type="button" data-gagasan-save="'+esc(a.id)+'">Simpan Perubahan</button>'+(canShare?'<button type="button" class="secondary" data-gagasan-share="'+esc(a.id)+'">Salin Link</button>':'')+'</div></div></details></article>';

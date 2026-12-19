@@ -1,26 +1,21 @@
 /* Ruang Gagasan v2 — open publication feed with authenticated author workspace. */
 (()=>{'use strict';
-const $=id=>document.getElementById(id);
+const $=id=>document.getElementById(id),Rich=window.GGRichText;
 const client=window.supabase.createClient('https://weklmapqizeldfdalbgs.supabase.co','sb_publishable_cFm2Jvj2jvFyKcxbGniVWw_PL2SL7HC',{auth:{storageKey:'etos-readmap-auth-v1',persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
-const G={sb:client,$,s:{user:null,member:null,name:'Awardee',articles:[],editing:null,reading:null,view:'feed',saving:false},publicBase:'https://dashboard.etosidpalu.com/tulisan',categories:['Opini','Esai','Resensi Buku','Refleksi','Gagasan & Inovasi','Artikel Ilmiah Populer']};
+const G={sb:client,$,s:{user:null,member:null,name:'Awardee',articles:[],editing:null,reading:null,view:'feed',saving:false},publicBase:'https://dashboard.etosidpalu.com/tulisan',mediaBase:'https://weklmapqizeldfdalbgs.supabase.co/storage/v1/object/public/gagasan-covers',categories:['Opini','Esai','Resensi Buku','Refleksi','Gagasan & Inovasi','Artikel Ilmiah Populer']};
 G.esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;','\'':'&#39;',"'" :'&#39;'}[c]));
-G.words=s=>String(s||'').trim().split(/\s+/).filter(Boolean).length;
+G.plain=s=>Rich.plain(s);
+G.words=s=>G.plain(s).split(/\s+/).filter(Boolean).length;
 G.slug=s=>String(s||'').toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,80)||'tulisan';
 G.url=a=>G.publicBase+'/'+a.id+'-'+G.slug(a.title);
 G.own=a=>!!G.s.member&&a.awardee_id===G.s.member;
 G.cover=a=>a.cover_path?client.storage.from('gagasan-covers').getPublicUrl(a.cover_path).data.publicUrl:null;
+G.media=path=>G.mediaBase+'/'+String(path||'').replace(/^\/+/, '');
 G.date=v=>v?new Intl.DateTimeFormat('id-ID',{day:'numeric',month:'long',year:'numeric',timeZone:'Asia/Makassar'}).format(new Date(v)):'Belum terbit';
 G.check=r=>{if(r.error)throw r.error;return r.data};
-G.plain=s=>String(s||'').replace(/^\s*(?:##|>|[-*])\s+/gm,'').replace(/\*+/g,'').replace(/\s+/g,' ').trim();
 G.description=a=>G.plain(a.excerpt||a.body).slice(0,180);
 G.notice=(content,problem=false)=>{const n=$('toast');n.textContent=String(content);n.className='notice-stack'+(problem?' error':'');n.hidden=false;clearTimeout(G.timer);G.timer=setTimeout(()=>n.hidden=true,5500)};
-G.md=text=>{
- const lines=String(text||'').replace(/\r/g,'').split('\n'),out=[];let para=[],list=[];
- const inline=s=>G.esc(s).replace(/\*\*([^*]+)\*\*/g,'<strong>$1</strong>').replace(/(^|[^\w])\*([^*\n]+)\*/g,'$1<em>$2</em>');
- const flush=()=>{if(para.length){out.push('<p>'+inline(para.join(' '))+'</p>');para=[]}if(list.length){out.push('<ul>'+list.map(x=>'<li>'+inline(x)+'</li>').join('')+'</ul>');list=[]}};
- for(const raw of lines){const s=raw.trim();if(!s){flush();continue}if(s.startsWith('## ')){flush();out.push('<h2>'+inline(s.slice(3))+'</h2>')}else if(s.startsWith('> ')){flush();out.push('<blockquote>'+inline(s.slice(2))+'</blockquote>')}else if(/^[-*] /.test(s)){if(para.length)flush();list.push(s.slice(2))}else{if(list.length)flush();para.push(s)}}
- flush();return out.join('\n');
-};
+G.md=text=>Rich.render(text,{mediaBase:G.mediaBase});
 G.requireAuthor=action=>{
  if(G.s.member)return action();
  G.authDialog(true);G.notice('Jelajahi tulisan tanpa akun. Masuk hanya untuk menulis atau mengelola karyamu.');return false;

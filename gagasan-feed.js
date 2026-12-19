@@ -1,6 +1,6 @@
 /* Ruang Gagasan v2 — public editorial index, discovery, share and reading. */
 (()=>{'use strict';
-const G=window.GG,$=G.$,s=G.s,esc=G.esc;
+const G=window.GG,$=G.$,s=G.s,esc=G.esc,Rich=window.GGRichText;
 const published=a=>a.status==='published'&&a.share_enabled;
 const shorten=(str,n)=>String(str||'').length>n?String(str).slice(0,n-1).trimEnd()+'…':String(str||'');
 function card(a,i){
@@ -73,7 +73,7 @@ function read(id){
 }
 async function remove(a){
  if(!G.own(a)||!confirm('Hapus tulisan secara permanen? Tindakan ini tidak dapat dibatalkan.'))return;
- try{G.check(await G.sb.from('gagasan_articles').delete().eq('id',a.id).eq('awardee_id',s.member));if(a.cover_path)await G.sb.storage.from('gagasan-covers').remove([a.cover_path]);await G.refresh();G.notice('Tulisan dihapus.')}
+ try{G.check(await G.sb.from('gagasan_articles').delete().eq('id',a.id).eq('awardee_id',s.member));const ownPrefix=s.user?.id+'/',media=[a.cover_path,...Rich.paths(a.body)].filter(path=>path&&path.startsWith(ownPrefix));if(media.length)G.check(await G.sb.storage.from('gagasan-covers').remove(media));await G.refresh();G.notice('Tulisan dan seluruh foto milik penulis dihapus.')}
  catch(e){G.notice('Gagal menghapus: '+e.message,true)}
 }
 async function hide(a){

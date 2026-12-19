@@ -61,6 +61,20 @@ async function prepare(file,title,category){
  if(!result||result.type!=='image/jpeg'||result.size>512*1024)throw Error('Foto masih terlalu besar setelah kompresi. Pilih foto lain.');
  return result;
 }
+async function prepareInline(file){
+ const img=await decode(file);
+ try{
+  if(!img.width||!img.height)throw Error('Dimensi foto tidak valid.');
+  const scale=Math.min(1,1600/img.width,1200/img.height),width=Math.max(1,Math.round(img.width*scale)),height=Math.max(1,Math.round(img.height*scale));
+  const canvas=document.createElement('canvas');canvas.width=width;canvas.height=height;
+  const ctx=canvas.getContext('2d',{alpha:false});if(!ctx)throw Error('Browser tidak mendukung pemrosesan gambar.');
+  ctx.fillStyle='#fff';ctx.fillRect(0,0,width,height);ctx.drawImage(img,0,0,width,height);
+  let result;
+  for(const quality of [.86,.78,.68,.58,.48,.38]){result=await jpeg(canvas,quality);if(result.size<=450*1024)break}
+  if(!result||result.type!=='image/jpeg'||result.size>512*1024)throw Error('Foto masih terlalu besar setelah kompresi. Pilih foto lain.');
+  return result;
+ }finally{img.close?.()}
+}
 function selected(){return input.files?.[0]||null}
 async function showSelected(file){
  const serial=++sequence;
@@ -82,15 +96,20 @@ function uuid(){
 async function upload(file,title,category){
  if(!s.user?.id)throw Error('Sesi penulis sudah berakhir. Silakan masuk kembali.');
  const blob=file&&cache?.file===file?cache.blob:await prepare(file,title,category);
+ return uploadBlob(blob);
+}
+async function uploadBlob(blob){
+ if(!s.user?.id)throw Error('Sesi penulis sudah berakhir. Silakan masuk kembali.');
  const path=s.user.id+'/'+uuid()+'.jpg';
  const {error}=await G.sb.storage.from('gagasan-covers').upload(path,blob,{contentType:'image/jpeg',upsert:false,cacheControl:'3600'});
  if(error)throw Error('Penyimpanan foto gagal: '+error.message);
  return path;
 }
+async function uploadInline(file){return uploadBlob(await prepareInline(file))}
 async function cleanup(path){if(!path)return;try{await G.sb.storage.from('gagasan-covers').remove([path])}catch(_){}}
 input.addEventListener('change',()=>{const file=selected();if(file)showSelected(file)});
 $('cover-preview-box').addEventListener('click',()=>input.click());
 $('cover-preview-box').addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();input.click()}});
 $('remove-cover').addEventListener('click',()=>{input.value='';const old=s.articles.find(a=>a.id===s.editing);preview(old?G.cover(old):null);G.notice('Pilihan foto dibatalkan. Sampul yang sebelumnya tersimpan tetap aman.')});
-window.GGCovers={prepare,upload,cleanup,preview,selected};
+window.GGCovers={prepare,prepareInline,upload,uploadInline,cleanup,preview,selected,formatBytes};
 })();

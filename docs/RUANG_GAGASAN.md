@@ -1,5 +1,13 @@
 # RUANG GAGASAN — ETOS ID PALU
 
+## Editor V3 — rich text dan foto inline
+- Editor penulis memakai Quill 2.0.3 yang dipin, dengan heading, bold, italic, underline, daftar, tautan, kutipan, undo/redo, preview, serta beberapa foto di posisi kursor.
+- Foto inline dikompresi di browser menjadi JPEG (maksimal 1600 × 1200 dan 512 KiB), lalu memakai bucket existing `gagasan-covers`. RLS existing tetap membatasi upload dan penghapusan ke folder `auth.uid()` milik Awardee terpetakan.
+- Setiap foto mendukung caption, teks alternatif, ukuran 50/75/100%, posisi kiri/tengah/kanan, penggantian, dan penghapusan.
+- Isi rich text disimpan sebagai format Delta allowlist berversi `ETOS_RICH_V1` di kolom `body` existing. Tidak ada perubahan schema. Artikel Markdown lama tetap dibaca dan dapat diedit; konversi baru terjadi ketika penulis menyimpan hasil edit.
+- Renderer preview, pembaca dashboard, dan pembaca SSR publik memakai codec yang sama. HTML tidak disimpan dan tautan/properti Delta yang tidak diizinkan dibuang untuk mencegah XSS.
+- Saat artikel dihapus, sampul dan seluruh foto inline artikel ikut dibersihkan dari Storage. Saat edit berhasil, foto lama yang dihapus/diganti juga dibersihkan.
+
 ## Arsitektur
 - Dashboard author/editor: /gagasan.html, /gagasan-*.js, /gagasan.css. Terhubung ke akun READMAP Supabase Auth (storageKey etos-readmap-auth-v1).
 - Admin: /readmap-admin.html + /gagasan-admin.js, menggunakan sesi cookie Superadmin yang telah ada dan gateway /api/secure -> readmapAdmin. Tidak ada API function baru di dashboard.
