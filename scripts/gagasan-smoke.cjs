@@ -52,6 +52,7 @@ assert(source('gagasan-covers.js').includes('async function uploadInline'),'Inli
 assert(source('gagasan-feed.js').includes('Rich.paths(a.body)'),'Deleting an article must remove its inline media');
 assert(source('gagasan-editor.js').includes('function changed(){'),'Rich editor change/autosave handler missing');
 assert(source('gagasan-editor.js').includes('undo:()=>quill.history.undo()'),'Rich editor undo handler missing');
+assert(html.includes('/gagasan-editor.js?v=6'),'Rich editor cache key must match the latest runtime fix');
 
 const Rich=require(path.join(ROOT,'gagasan-richtext.js'));
 const imagePath='11111111-2222-4333-8444-555555555555/22222222-3333-4444-8555-666666666666.jpg';
