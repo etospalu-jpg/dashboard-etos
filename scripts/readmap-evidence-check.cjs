@@ -19,3 +19,12 @@ assert(src.includes("phase='memproses atau mengunggah foto'"),'Visible upload ph
 assert(src.includes("phase='menyimpan data buku'"),'Visible insert phase required');
 assert(src.includes("total!==null&&(!Number.isInteger(total)"),'Book page validation required');
 console.log('READMAP cover diagnosis contracts: PASS');
+
+const admin=fs.readFileSync('readmap-admin.js','utf8');
+const adminHandler=fs.readFileSync('ops/readmap-admin-handler.js','utf8');
+const adminHtml=fs.readFileSync('readmap-admin.html','utf8');
+assert(admin.includes("request('provisionOne',{awardeeId})"),'Targeted account provisioning control missing');
+assert(adminHandler.includes("if(action==='provisionOne')"),'Targeted account provisioning handler missing');
+assert(adminHandler.includes("if(data.mapped.has(a.id))"),'Targeted provisioning must reject duplicate accounts');
+assert(adminHtml.includes('/readmap-admin.js?v=39.2'),'READMAP admin cache key must be current');
+console.log('READMAP targeted account provisioning contracts: PASS');

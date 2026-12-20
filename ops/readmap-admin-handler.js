@@ -59,7 +59,7 @@ module.exports=async function handler(req,res){
   const db=admin(),data=await roster(db);
   if(String(req.body?.params?.action||'')==='list'){
    return respond(res,200,{total:data.awardees.length,active:data.activeCount,
-    members:data.awardees.map(a=>({name:a.name,angkatan:a.angkatan||'',username:data.mapped.get(a.id)?.username||null,provisioned:data.mapped.has(a.id)}))});
+    members:data.awardees.map(a=>({id:a.id,name:a.name,angkatan:a.angkatan||'',username:data.mapped.get(a.id)?.username||null,provisioned:data.mapped.has(a.id)}))});
   }
   const action=String(req.body?.params?.action||'');
 
@@ -152,6 +152,15 @@ module.exports=async function handler(req,res){
     catch(e){errors.push({name:a.name,message:'Gagal membuat akun. Periksa log server tanpa mencatat PIN.'});}
    }
    return respond(res,200,{issued,errors,remaining:Math.max(0,data.awardees.length-data.activeCount-issued.length)});
+  }
+  if(action==='provisionOne'){
+   const awardeeId=String(req.body?.params?.awardeeId||'');
+   if(!/^[0-9a-f-]{36}$/i.test(awardeeId))return respond(res,400,{error:'Awardee tidak valid.'});
+   const a=data.awardees.find(x=>x.id===awardeeId);
+   if(!a)return respond(res,404,{error:'Awardee aktif tidak ditemukan.'});
+   if(data.mapped.has(a.id))return respond(res,409,{error:'Akun Awardee ini sudah dibuat.'});
+   const issued=await createAccount(db,a);
+   return respond(res,200,{issued});
   }
   if(action==='reset'){
    const username=String(req.body?.params?.username||'').toUpperCase();

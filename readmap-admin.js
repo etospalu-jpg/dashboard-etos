@@ -11,7 +11,7 @@ async function render(){
  try{
   const d=await request();$('summary').textContent=d.active+' dari '+d.total+' akun Awardee aktif sudah dibuat.';
   $('generate').disabled=d.active>=d.total;
-  $('member-list').innerHTML=d.members.map(m=>'<div class="item"><strong>'+esc(m.name)+'</strong><small>'+esc(m.angkatan)+' · '+esc(m.username||'Belum dibuat')+'</small>'+(m.provisioned?'<button class="secondary" data-reset="'+esc(m.username)+'">Reset PIN</button>':'')+'</div>').join('');
+  $('member-list').innerHTML=d.members.map(m=>'<div class="item"><strong>'+esc(m.name)+'</strong><small>'+esc(m.angkatan)+' · '+esc(m.username||'Belum dibuat')+'</small>'+(m.provisioned?'<button class="secondary" data-reset="'+esc(m.username)+'">Reset PIN</button>':'<button class="secondary" data-provision="'+esc(m.id)+'" data-name="'+esc(m.name)+'">Buat akun ini</button>')+'</div>').join('');
  }catch(e){tell(e.message);$('summary').textContent='Akses tidak tersedia. Masuk dengan PIN Superadmin pada Dashboard terlebih dahulu.';}
 }
 $('generate').addEventListener('click',async()=>{
@@ -31,6 +31,15 @@ $('generate').addEventListener('click',async()=>{
  finally{await render();}
 });
 $('member-list').addEventListener('click',async e=>{
+ const awardeeId=e.target.dataset.provision;
+ if(awardeeId){
+  const name=e.target.dataset.name||'Awardee';
+  if(!confirm('Buat username dan PIN baru khusus untuk '+name+'? Kredensial hanya ditampilkan satu kali melalui file unduhan.'))return;
+  e.target.disabled=true;
+  try{const x=await request('provisionOne',{awardeeId});records.push(x.issued);$('download').disabled=false;tell('Akun '+name+' berhasil dibuat. Unduh file kredensial sekarang.');}
+  catch(err){tell(err.message)}finally{await render();}
+  return;
+ }
  const username=e.target.dataset.reset;if(!username)return;
  if(!confirm('Reset PIN untuk akun '+username+'? PIN sebelumnya tidak dapat dipakai untuk login baru.'))return;
  e.target.disabled=true;
