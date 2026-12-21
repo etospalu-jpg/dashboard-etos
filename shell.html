@@ -8,11 +8,11 @@
   <div class="px-3 pb-2 text-[9px] font-extrabold uppercase tracking-[.16em] text-white/30">IKHTISAR</div>
   <button class="nav-btn active" data-view="dashboard"><i data-lucide="layout-dashboard" class="w-4 h-4"></i>Dashboard<span class="nav-dot"></span></button>
   <button class="nav-btn" data-view="directory"><i data-lucide="users" class="w-4 h-4"></i>Direktori Awardee<span class="nav-dot"></span></button>
-  <a href="/idp-monitor.html?mode=admin" id="awardee-monitor-link" class="nav-btn" style="display:flex;text-decoration:none"><i data-lucide="chart-no-axes-combined" class="w-4 h-4"></i>Monitoring Awardee<span class="nav-dot"></span></a>
+  <a href="/idp-monitor.html?mode=admin" id="awardee-monitor-link" class="nav-btn" data-workspace="monitoring" style="display:flex;text-decoration:none"><i data-lucide="chart-no-axes-combined" class="w-4 h-4"></i>Monitoring Awardee<span class="nav-dot"></span></a>
   <button class="nav-btn" data-view="alumni"><i data-lucide="graduation-cap" class="w-4 h-4"></i>Tracking Alumni<span class="nav-dot"></span></button>
   <div class="px-3 pt-6 pb-2 text-[9px] font-extrabold uppercase tracking-[.16em] text-white/30">PEMBINAAN</div>
-  <a class="nav-btn" href="/readmap.html" style="text-decoration:none" aria-label="Masuk Awardee ke READMAP"><i data-lucide="book-open-check" class="w-4 h-4"></i>Masuk Awardee · READMAP<span class="nav-dot"></span></a>
-  <a class="nav-btn" href="/gagasan.html" style="text-decoration:none" aria-label="Buka portal tulisan Ruang Gagasan ETOS ID Palu"><i data-lucide="newspaper" class="w-4 h-4"></i>Ruang Gagasan · Tulisan<span class="nav-dot"></span></a>
+  <a class="nav-btn" href="/readmap.html" data-workspace="awardee" style="text-decoration:none" aria-label="Masuk Awardee ke READMAP"><i data-lucide="book-open-check" class="w-4 h-4"></i>Masuk Awardee · READMAP<span class="nav-dot"></span></a>
+  <a class="nav-btn" href="/gagasan.html" data-workspace="gagasan" style="text-decoration:none" aria-label="Buka portal tulisan Ruang Gagasan ETOS ID Palu"><i data-lucide="newspaper" class="w-4 h-4"></i>Ruang Gagasan · Tulisan<span class="nav-dot"></span></a>
   <button class="nav-btn" data-view="academic"><i data-lucide="chart-no-axes-combined" class="w-4 h-4"></i>Akademik<span class="nav-dot"></span></button>
   <button class="nav-btn" data-view="attendance"><i data-lucide="calendar-check-2" class="w-4 h-4"></i>Absensi<span class="nav-dot"></span></button>
   <button class="nav-btn" data-view="keislaman"><i data-lucide="book-open-check" class="w-4 h-4"></i>Pembinaan Keislaman<span class="nav-dot"></span></button>
@@ -21,7 +21,7 @@
   <button class="nav-btn" data-view="mentoring"><i data-lucide="notebook-tabs" class="w-4 h-4"></i>Jurnal Pendampingan<span class="nav-dot"></span></button>
   <div class="px-3 pt-6 pb-2 text-[9px] font-extrabold uppercase tracking-[.16em] text-white/30">PENGELOLAAN</div>
   <button class="nav-btn" data-view="profile"><i data-lucide="user-round-cog" class="w-4 h-4"></i>Profil Fasilitator<span class="nav-dot"></span></button>
-  <a href="/readmap-admin.html" id="readmap-admin-link" class="nav-btn" style="display:none;text-decoration:none"><i data-lucide="layout-panel-top" class="w-4 h-4"></i>Manajemen Ruang Awardee<span class="nav-dot"></span></a>
+  <a href="/readmap-admin.html" id="readmap-admin-link" class="nav-btn" data-workspace="readmapAdmin" style="display:none;text-decoration:none"><i data-lucide="layout-panel-top" class="w-4 h-4"></i>Manajemen Ruang Awardee<span class="nav-dot"></span></a>
  </nav>
  <div class="p-4 border-t border-white/5"><div class="rounded-[18px] border border-white/7 bg-white/[.035] p-4"><div class="flex items-center gap-2"><span class="status-dot"></span><span class="text-[10px] font-bold text-white/85">Sistem Terhubung</span></div><p id="sidebar-auth-text" class="text-[10px] leading-5 text-white/40 mt-3">Mode baca publik aktif. Masuk untuk membuka modul operasional.</p><button id="sidebar-auth-btn" onclick="openLogin()" class="btn w-full mt-3 bg-white text-[#173555]"><i data-lucide="log-in" class="w-4 h-4"></i>Buka Akses</button></div></div>
 </aside>
