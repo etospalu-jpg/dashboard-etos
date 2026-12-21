@@ -25,6 +25,7 @@ html,body{color:#142c49!important;background:#f6f8fc!important}
 #sidebar nav>.nav-btn.active{background:#e8f1fe!important;color:#183e6a!important;font-weight:800;box-shadow:0 6px 17px #07162924!important;border-color:#d9e8fc!important}
 #sidebar nav>.nav-btn.active .nav-dot{background:#5e8ccc!important}
 #sidebar nav>.nav-btn.active svg{opacity:1}
+#sidebar nav>.nav-btn[aria-current="page"]{background:#e8f1fe!important;color:#183e6a!important;font-weight:800;border-color:#d9e8fc!important}
 #sidebar>div:last-child{padding:14px 15px 17px!important;border-top:1px solid rgba(224,239,255,.12)}
 #sidebar>div:last-child>div{background:#ffffff0d!important;border:1px solid #ffffff25!important;border-radius:17px!important;padding:16px!important;box-shadow:none}
 #sidebar-auth-text{color:#aebfd6!important;line-height:1.7}
@@ -214,6 +215,7 @@ html,body{color:#142c49!important;background:#f6f8fc!important}
  #main-app .view .section-title{font-size:21px!important}
 }
 @media(prefers-reduced-motion:reduce){.sidebar,.btn,.nav-btn,.view{transition:none!important;animation:none!important}}
+@media(hover:none){#sidebar nav>.nav-btn:not(.active):hover{background:transparent!important;border-color:transparent!important;color:#bacbe1!important;transform:none!important}}
 
 /* Official white logo appears inside a compact navy identity plate on mobile. */
 .etos-mobile-brand{display:none}
