@@ -9,9 +9,13 @@ ETOS ID Palu Dashboard adalah workspace perkembangan Awardee berbasis **Supabase
 - **Authentication:** Supabase Auth + session operasional Superadmin
 - **Authorization:** RBAC + Row Level Security
 - **Realtime:** Supabase Realtime untuk perubahan data aplikasi
-- **Public data:** Supabase Edge Function `public-api`
-- **Refleksi Kajian:** Supabase Edge Function `public-reflection`
+- **Public data:** Supabase Edge Function `public-api` (aktif di Supabase; lihat daftar di bawah)
+- **Refleksi Kajian:** Supabase Edge Function `public-reflection` (aktif di Supabase)
 - **IDP:** live read-only; satu-satunya sumber data eksternal yang diizinkan
+- **Edge Functions di repo** (`supabase/functions/`): `idp-central`, `idp-live-access`, `public-tahsin`. Fungsi aktif lainnya di project `weklmapqizeldfdalbgs` (`public-api`, `public-reflection`, `server-data-proxy`, `logical-backup`, `backup-verify`, `bootstrap-admin`, `awardee-assessment`, `next-move-event`, `closing-circle`, `sheet-sync`, `asrama-sheet-sync`, `asrama-source-diagnostic`) dikelola langsung di Supabase.
+- **Keamanan & RLS:** ringkasan audit `SECURITY DEFINER` dan tabel server-only ada di [docs/security-rls.md](docs/security-rls.md).
+- **Cache-busting:** `build-static.js` otomatis menulis ulang `?v=` menjadi *content hash* di output `public/` dan menyuntikkan build ID ke `index.html` serta `sw.js` (diverifikasi oleh `scripts/asset-versioning-check.cjs`). Header `immutable` di `vercel.json` hanya berlaku untuk aset yang memiliki query `?v=`.
+- **CSP:** saat ini berjalan dalam mode `Content-Security-Policy-Report-Only` dan mengirim laporan pelanggaran ke `/csp-report` (`api/system.js?csp=1`, tercatat di runtime log Vercel dengan prefix `[csp-report]`).
 
 ## Kebijakan sumber data
 
