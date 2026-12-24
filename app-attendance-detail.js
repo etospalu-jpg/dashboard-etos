@@ -1,8 +1,11 @@
 (function(){
 'use strict';
-if(window.ETOS_ATTENDANCE_DETAIL_READY)return;window.ETOS_ATTENDANCE_DETAIL_READY='v2';
+if(window.ETOS_ATTENDANCE_DETAIL_READY)return;window.ETOS_ATTENDANCE_DETAIL_READY='v3';
 const e=v=>typeof esc==='function'?esc(v):String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let detailData=null,loading=false,xlsxPromise=null;
+const scope=()=>document.getElementById('attendance-detail-scope')?.value||'non-asrama';
+const isAsrama=s=>/^(?:pembinaan\s+)?asrama\b/i.test(String(s.nama||'').trim())||/^(?:pembinaan\s+)?asrama\b/i.test(String(s.category||'').trim());
+const scoped=data=>(data?.sessions||[]).filter(s=>scope()==='all'||!isAsrama(s));
 function fmt(v){if(!v)return'—';try{return new Intl.DateTimeFormat('id-ID',{day:'2-digit',month:'short',year:'numeric'}).format(new Date(String(v).slice(0,10)+'T00:00:00+08:00'))}catch{return v}}
 function pin(){return window.state?.session?.kind==='pin'||state?.session?.kind==='pin'}
 function needPin(next){
@@ -30,12 +33,13 @@ function ensurePanel(){
  <div class="card overflow-hidden">
   <div class="p-5 md:p-6 border-b border-[#e3eaf4]">
    <div class="flex flex-col xl:flex-row xl:items-end justify-between gap-4">
-    <div><div class="eyebrow">Fasilitator · PIN</div><h3 class="section-title text-[20px] mt-2">Detail Absensi</h3><p class="text-[10px] text-[#70849b] mt-2">Pilih cakupan data. Peserta per agenda baru terbuka ketika agenda diklik.</p></div>
-    <div class="flex flex-wrap gap-2"><button class="btn btn-soft" type="button" onclick="closeAttendanceDetail()"><i data-lucide="x" class="w-4 h-4"></i>Tutup</button><button class="btn btn-green" type="button" onclick="downloadAttendanceExcel()"><i data-lucide="download" class="w-4 h-4"></i>Download Excel</button></div>
+    <div><div class="eyebrow">Fasilitator · PIN</div><h3 class="section-title text-[20px] mt-2">Detail Absensi</h3><p class="text-[10px] text-[#70849b] mt-2">Pilih periode dan cakupan. File Excel berisi matriks bulanan, rekap Awardee, rekap agenda, dan detail.</p></div>
+    <div class="flex flex-wrap gap-2"><button class="btn btn-soft" type="button" onclick="closeAttendanceDetail()"><i data-lucide="x" class="w-4 h-4"></i>Tutup</button><button class="btn btn-green" type="button" onclick="downloadAttendanceExcel()"><i data-lucide="download" class="w-4 h-4"></i>Download Excel Semester</button></div>
    </div>
    <div class="grid sm:grid-cols-2 xl:grid-cols-4 gap-3 mt-5">
     <label><span class="text-[9px] uppercase tracking-[.1em] font-bold text-[#71869d]">Periode Pembinaan</span><select id="attendance-detail-period" class="input select mt-2"></select></label>
-    <label><span class="text-[9px] uppercase tracking-[.1em] font-bold text-[#71869d]">Tampilkan</span><select id="attendance-detail-mode" class="input select mt-2" onchange="attendanceDetailModeChanged()"><option value="period">Satu Periode</option><option value="month">Bulan Pembinaan</option><option value="date">Tanggal Tertentu</option><option value="range">Rentang Tanggal</option></select></label>
+    <label><span class="text-[9px] uppercase tracking-[.1em] font-bold text-[#71869d]">Tampilkan</span><select id="attendance-detail-mode" class="input select mt-2" onchange="attendanceDetailModeChanged()"><option value="period">Satu Periode / Semester</option><option value="month">Bulan Pembinaan</option><option value="date">Tanggal Tertentu</option><option value="range">Rentang Tanggal</option></select></label>
+    <label><span class="text-[9px] uppercase tracking-[.1em] font-bold text-[#71869d]">Cakupan Kegiatan</span><select id="attendance-detail-scope" class="input select mt-2" onchange="attendanceDetailScopeChanged()"><option value="non-asrama">Di luar pembinaan asrama</option><option value="all">Semua kegiatan (termasuk asrama)</option></select></label>
     <label id="attendance-detail-month-wrap" class="hidden"><span class="text-[9px] uppercase tracking-[.1em] font-bold text-[#71869d]">Bulan</span><input id="attendance-detail-month" type="month" class="input mt-2"></label>
     <label id="attendance-detail-date-wrap" class="hidden"><span class="text-[9px] uppercase tracking-[.1em] font-bold text-[#71869d]">Tanggal</span><input id="attendance-detail-date" type="date" class="input mt-2"></label>
     <label id="attendance-detail-from-wrap" class="hidden"><span class="text-[9px] uppercase tracking-[.1em] font-bold text-[#71869d]">Dari</span><input id="attendance-detail-from" type="date" class="input mt-2"></label>
@@ -76,9 +80,9 @@ function periodOptions(periods,selected){
 function badge(v){const s=String(v||'').toLowerCase(),cl=s==='hadir'?'pill-green':s==='izin'||s==='sakit'?'pill-gold':'pill-gray';return`<span class="pill ${cl}">${e(v||'—')}</span>`}
 function render(data){
  detailData=data||{sessions:[]};periodOptions(detailData.periods,detailData.selectedPeriod);
- const root=document.getElementById('attendance-detail-content'),sessions=detailData.sessions||[];if(!root)return;
+ const root=document.getElementById('attendance-detail-content'),sessions=scoped(detailData);if(!root)return;
  if(!sessions.length){root.innerHTML='<div class="empty">Belum ada sesi absensi pada cakupan ini.</div>';return}
- root.innerHTML=`<div class="space-y-3">${sessions.map(s=>`
+ root.innerHTML=`<div class="mb-3 text-[11px] text-[#657994]">${sessions.length} agenda · ${(detailData.sessions||[]).length-sessions.length} agenda dikecualikan</div><div class="space-y-3">${sessions.map(s=>`
   <details class="card-flat overflow-hidden">
    <summary class="p-4 md:p-5 cursor-pointer list-none flex flex-col md:flex-row md:items-center justify-between gap-3">
     <div><div class="text-[12px] font-extrabold">${e(s.nama||'Agenda')}</div><div class="text-[9px] text-[#70849a] mt-1">${e(fmt(s.tanggal))}${s.reportingMonth&&s.reportingMonth.slice(0,7)!==String(s.tanggal||'').slice(0,7)?' · Bulan pembinaan '+e(s.reportingMonth.slice(0,7)):''} · Target ${e(s.target||'Umum')}</div></div>
@@ -94,6 +98,7 @@ async function fetchDetail(){
  if(!pin())throw new Error('PIN fasilitator diperlukan untuk detail absensi.');
  const r=await window.etosAPI.call('getAttendanceDetail',currentParams());if(!r||r.success===false)throw new Error(r?.error||'Detail absensi gagal dimuat.');return r.data;
 }
+window.attendanceDetailScopeChanged=function(){if(detailData)render(detailData)};
 window.openAttendanceDetail=function(){
  ensureActions();ensurePanel();
  if(!pin())return needPin(()=>window.openAttendanceDetail());
@@ -107,29 +112,17 @@ window.loadAttendanceDetail=async function(force=false){
  const root=document.getElementById('attendance-detail-content');if(root)root.innerHTML='<div class="empty">Memuat detail absensi…</div>';
  try{const data=await fetchDetail();render(data);return data}catch(err){if(root)root.innerHTML=`<div class="empty">${e(err?.message||String(err))}</div>`;throw err}finally{loading=false;window.lucide?.createIcons?.()}
 };
-function ensureXLSX(){if(window.XLSX)return Promise.resolve(window.XLSX);if(xlsxPromise)return xlsxPromise;xlsxPromise=new Promise((resolve,reject)=>{const s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js';s.async=true;s.onload=()=>window.XLSX?resolve(window.XLSX):reject(new Error('Library Excel tidak tersedia.'));s.onerror=()=>reject(new Error('Library Excel gagal dimuat.'));document.head.appendChild(s)}).finally(()=>{if(!window.XLSX)xlsxPromise=null});return xlsxPromise}
-function exportRows(data){
- const detail=[],sessions=[],recap=new Map();
- for(const s of data?.sessions||[]){
-  sessions.push({Tanggal:s.tanggal,'Bulan Pembinaan':(s.reportingMonth||s.tanggal||'').slice(0,7),Agenda:s.nama,Target:s.target,Hadir:s.hadir,Izin:s.izin,Sakit:s.sakit,Alpa:s.alpa,Total:s.total});
-  for(const r of s.records||[]){
-   detail.push({Tanggal:s.tanggal,'Bulan Pembinaan':(s.reportingMonth||s.tanggal||'').slice(0,7),Agenda:s.nama,'ID Awardee':r.id,Nama:r.nama,Angkatan:r.angkatan,Status:r.status});
-   const k=r.id||r.nama;if(!recap.has(k))recap.set(k,{'ID Awardee':r.id,Nama:r.nama,Angkatan:r.angkatan,Hadir:0,Izin:0,Sakit:0,Alpa:0,'Belum Dicatat':0,'Total Tercatat':0,'Kehadiran (%)':0});
-   const x=recap.get(k),st=String(r.status||'').toLowerCase();if(st==='hadir')x.Hadir++;else if(st==='izin')x.Izin++;else if(st==='sakit')x.Sakit++;else if(st==='alpa')x.Alpa++;else x['Belum Dicatat']++;if(['hadir','izin','sakit','alpa'].includes(st))x['Total Tercatat']++;
-  }
- }
- for(const x of recap.values())x['Kehadiran (%)']=x['Total Tercatat']?Math.round(x.Hadir/x['Total Tercatat']*100):0;
- return{detail,sessions,recap:[...recap.values()]};
+function ensureXLSX(){
+ if(window.ETOS_ATTENDANCE_XLSX)return Promise.resolve(window.ETOS_ATTENDANCE_XLSX);
+ if(xlsxPromise)return xlsxPromise;
+ xlsxPromise=new Promise((resolve,reject)=>{const s=document.createElement('script');s.src='/attendance-export.js?v=40.3';s.async=true;s.onload=()=>window.ETOS_ATTENDANCE_XLSX?resolve(window.ETOS_ATTENDANCE_XLSX):reject(new Error('Modul Excel tidak tersedia.'));s.onerror=()=>reject(new Error('Modul Excel gagal dimuat.'));document.head.appendChild(s)}).finally(()=>{if(!window.ETOS_ATTENDANCE_XLSX)xlsxPromise=null});return xlsxPromise;
 }
 window.downloadAttendanceExcel=async function(){
  if(!pin())return needPin(()=>window.downloadAttendanceExcel());
  try{
-  window.showLoader?.(true);const data=await fetchDetail();render(data);if(!(data?.sessions||[]).length)throw new Error('Tidak ada data absensi pada cakupan yang dipilih.');
-  const XLSX=await ensureXLSX(),rows=exportRows(data),wb=XLSX.utils.book_new();
-  const a=XLSX.utils.json_to_sheet(rows.recap),b=XLSX.utils.json_to_sheet(rows.sessions),d=XLSX.utils.json_to_sheet(rows.detail);
-  XLSX.utils.book_append_sheet(wb,a,'Rekap Awardee');XLSX.utils.book_append_sheet(wb,b,'Rekap Agenda');XLSX.utils.book_append_sheet(wb,d,'Detail Absensi');
-  const p=currentParams(),period=(data.selectedPeriod?.nama||'Periode').replace(/[^a-z0-9]+/gi,'_'),range=p.from||p.to?`_${p.from||'awal'}_sd_${p.to||'akhir'}`:'';
-  XLSX.writeFile(wb,`Absensi_ETOS_Palu_${period}${range}.xlsx`,{compression:true});window.toast?.('File Excel absensi berhasil dibuat.','success');
+  window.showLoader?.(true);const data=await fetchDetail(),selected=scope();render(data);if(!scoped(data).length)throw new Error('Tidak ada data absensi pada cakupan yang dipilih.');
+  const XLSX=await ensureXLSX();XLSX.download(data,selected);
+  window.toast?.('File Excel absensi berhasil dibuat.','success');
  }catch(err){window.toast?.(err?.message||String(err),'error')}finally{window.showLoader?.(false)}
 };
 function install(){ensureActions();ensurePanel();window.attendanceDetailModeChanged()}
