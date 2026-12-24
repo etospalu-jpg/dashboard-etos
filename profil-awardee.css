@@ -10,3 +10,17 @@
 .metric-row .metric>span:nth-last-of-type(1){margin:0 0 7px}
 .journey-card .small-label{margin-top:2px}
 @media(max-width:680px){.metric-row .metric{min-height:125px;padding:18px 15px}}
+
+/* Keep the route out of the personal profile available on every screen. */
+.profile-header-inner,.profile-nav,.profile-brand,.identity-info{min-width:0}
+.profile-brand span,.identity-info h1,.identity-sub,.metric-row .metric,.recent-writings a strong{white-space:normal;overflow-wrap:anywhere}
+.identity-info h1{line-height:1.15}
+.profile-nav .return-home{display:inline-flex;align-items:center;min-height:44px;line-height:1.35}
+@media(max-width:680px){
+ .profile-header{position:relative}
+ .profile-header-inner{flex-wrap:wrap;gap:8px}
+ .profile-brand{flex:1 1 100%}
+ .profile-nav{flex:1 1 100%;flex-wrap:wrap;gap:4px}
+ .profile-nav a:first-child,.profile-nav .return-home{display:inline-flex;align-items:center;min-height:44px}
+ .profile-nav a{white-space:normal;font-size:11px;text-align:center}
+}
