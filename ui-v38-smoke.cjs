@@ -24,4 +24,13 @@ assert.match(read('pwa-icon.svg'),/fill="#142c49"/);
 for(const file of ['app-core.js','app-public.js','app-polish.js','app-attendance-settings.js','app-attendance-detail.js','app-facilitator-intelligence.js','app-v369-backoffice.js','app-system.js','app-branding.js','app-mentoring-journal.js','readmap.js','readmap-admin.js']){
  try{new Function(read(file))}catch(err){throw new Error(file+': '+err.message)}
 }
+// Member routes must be independent from the facilitator shell.
+const workspaceJs=read('app-unified-workspace.js'),accountHtml=read('readmap.html'),profileHtml=read('profil-awardee.html');
+assert.match(workspaceJs,/key==='awardee'\|\|key==='gagasan'/);
+assert.match(workspaceJs,/if\(!key\|\|key==='awardee'\)return/);
+assert.match(read('index.html'),/location\.replace\('\/readmap\.html'\)/);
+assert.match(accountHtml,/href="\/" class="awardee-return-home"/);
+assert.match(profileHtml,/href="\/" class="return-home"/);
+assert.doesNotMatch(accountHtml,/id="sidebar"/);
+assert.doesNotMatch(profileHtml,/id="sidebar"/);
 console.log('ETOS V38 UI and JavaScript contract checks: PASS');
