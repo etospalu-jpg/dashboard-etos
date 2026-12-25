@@ -1,0 +1,5 @@
+node_modules/
+public/
+tailwind.generated.css
+package-lock.json
+.vercel/
