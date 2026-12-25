@@ -48,3 +48,7 @@ Jangan menaruh service-role key atau secret server di repository. Browser hanya 
 ## Progressive Web App
 
 Dashboard mendukung instalasi sebagai PWA di browser desktop yang kompatibel. Chrome/Edge memakai install prompt browser; Safari macOS menggunakan Add to Dock. Service worker menyediakan app shell dan halaman offline, sedangkan data operasional tetap membutuhkan koneksi ke Supabase.
+
+## Backup logis
+
+Edge Function `logical-backup` (cron `etos-logical-backup-daily`, 18:30 UTC) menulis snapshot JSON ke bucket `etos-backups`; `backup-verify` (19:00 UTC) memeriksa checksum, ukuran, format, dan jumlah baris. Sumbernya ada di `supabase/functions/logical-backup` dan `supabase/functions/backup-verify` (di-deploy manual ke Supabase). Tabel rahasia/ephemeral (mis. `integration_secrets`, `ski_private_owner`, `idp_workbook_store`) sengaja tidak ikut. Saat menambah/menghapus tabel, perbarui daftar `TABLES` di `logical-backup` dan `REQUIRED_TABLES` di `backup-verify`.
